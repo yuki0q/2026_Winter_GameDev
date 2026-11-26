@@ -13,6 +13,7 @@ struct ItemParam
     float scale = 1.0f;				// 大きさ（SpawnItem で位置だけ指定した時に使う）
     float pickupRange = 100.0f;		// 拾える距離（プレイヤーのカプセル半径に足す）
     int stackMax = 99;				// バッグの1枠に積める最大個数
+    std::string weapon;				// 装備品の場合、装備する武器の種類（「GREAT_SWORD」など。装備品でなければ空）
     int value = 0;					// 効果量（回復薬ならHP回復量など。使い方は各アイテムのクラス次第）
 };
 
@@ -43,6 +44,10 @@ public:
 
     // アイテムの種類ごとのパラメータ（無ければ初期値）
     static ItemParam GetParam(const std::string& type);
+
+    // 指定した武器を表すアイテムの種類名を探す（「GREAT_SWORD」→「WEAPON_GREAT_SWORD」など）
+    // 持ち替えで外した武器を、バッグへ戻すアイテムとして取り出すのに使う
+    static bool FindItemNameByWeapon(const std::string& weapon, std::string& outItemName);
 
     // 配置一覧
     static const std::vector<ItemSpawnData>& GetSpawns(void);

@@ -1,13 +1,17 @@
 #pragma once
 #include "../CharactorBase.h"
 #include "../../../Common/Transform.h"
+#include "../../../../Manager/WaypointGraph.h"
 #include "EnemyDataTable.h"
 #include <memory>
 #include <functional>
 #include <utility>
+#include <vector>
 
 class Player;
 class ColliderCapsule;
+
+using CalcPathCallback = std::function<bool(const VECTOR& start, const VECTOR& goal, std::vector<VECTOR>& outPath)>;
 
 class EnemyBase : public CharactorBase
 {
@@ -90,6 +94,12 @@ public:
     void SetActive(bool isActive) { isActive_ = isActive; }
     bool IsActive(void) const { return isActive_; }
 
+    void SetCalcPathCallback(CalcPathCallback callback) { calcPathCallback_ = std::move(callback); }
+
+    // ステージ等で生成・ロード済みの WaypointGraph をセットする
+    void SetWaypointGraph(const WaypointGraph* graph) { waypointGraph_ = graph; }
+    const WaypointGraph* GetWaypointGraph(void) const { return waypointGraph_; }
+
 protected:
 
     // CSV(enemy_param.csv)から読み込んだパラメータ
@@ -136,6 +146,29 @@ protected:
 
     // ステート遷移関数
     virtual void ChangeState(STATE newState) = 0;
+
+    //-----------------------------------------------------
+    CalcPathCallback calcPathCallback_;
+
+    // WaypointGraph から経路を取得し、現在地から次のウェイポイントへ向かう移動量（moveDir_, movePow_）を更新する
+    // arrivalMarginRadius: キャラ側の追加半径（0.0f ならノード自身の hitRadius だけで判定）
+    void UpdatePathFollow(const VECTOR& targetPos, float speed, float repathInterval = 0.25f, float arrivalMarginRadius = 0.0f);
+
+    // 経路情報をリセットする
+    void ClearFollowPath(void);
+
+    // 経路探索に使う WaypointGraph（外部所有・参照）
+    const WaypointGraph* waypointGraph_ = nullptr;
+
+    // 取得したウェイポイント座標列（先頭から順に辿る）
+    std::vector<VECTOR> followPath_;
+    // 経路上の各点に対応するノードID（最終目標の goalPos は -1 とする）
+    std::vector<std::string> followPathNodeIds_;
+    size_t followPathIndex_ = 0;
+
+    VECTOR lastPathGoal_ = { 0.0f, 0.0f, 0.0f };
+    float repathTimer_ = 0.0f;
+    //-----------------------------------------------------
 
     // デフォルトは有効（最初から出す敵用）
     bool isActive_ = true; 

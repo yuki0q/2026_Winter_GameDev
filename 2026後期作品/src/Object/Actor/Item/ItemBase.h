@@ -18,6 +18,8 @@ public:
         HP_POTION, // 回復薬
         JEWEL,
         GOLD,      // コイン・スコア等
+        WEAPON_SWORD,       // 片手剣（装備品）
+        WEAPON_GREAT_SWORD, // 大剣（装備品）
     };
 
     ItemBase(TYPE type, const VECTOR& pos, const VECTOR& scl, const VECTOR& rot);

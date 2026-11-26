@@ -4,11 +4,13 @@
 #include <cstdio>
 #include <cstring>
 #include "../../../Manager/InputManager.h"
+#include "../../../Manager/SceneManager.h"
 #include "../Charactor/Player.h"
 #include "../../Collider/ColliderCapsule.h"
 #include "ItemHpPotion.h"
 #include "ItemGold.h"
 #include "ItemJewel.h"
+#include "ItemWeapon.h"
 
 namespace
 {
@@ -32,6 +34,9 @@ namespace
     const int BAG_TITLE_FONT_SIZE = 28;
     const int BAG_TEXT_FONT_SIZE = 22;
     const int BAG_HINT_FONT_SIZE = 18;
+
+    // バッグ画面のメッセージを出しておく時間（秒）
+    const float BAG_MESSAGE_TIME = 2.0f;
 }
 
 ItemManager::ItemManager(void) 
@@ -95,6 +100,12 @@ std::shared_ptr<ItemBase> ItemManager::CreateItem(ItemBase::TYPE type,
     else if (type == ItemBase::TYPE::JEWEL)
     {
         return std::make_shared<ItemJewel>(pos, scl, rot);
+    }
+    else if (type == ItemBase::TYPE::WEAPON_SWORD ||
+        type == ItemBase::TYPE::WEAPON_GREAT_SWORD)
+    {
+        // 武器（装備品）。どの武器かは item_param.csv の weapon 列で決まる
+        return std::make_shared<ItemWeapon>(type, pos, scl, rot);
     }
 
     return nullptr;
@@ -295,10 +306,26 @@ void ItemManager::UpdateBag(std::shared_ptr<Player> player)
     bool IsPause = ins.IsActionTrgDown(InputManager::ACTION::PAUSE);
     bool IsScene = ins.IsActionTrgDown(InputManager::ACTION::PARRY);
 
+    // メッセージの表示時間を進める（バッグを開いている間はゲームが止まっているので、実時間で数える）
+    if (bagMessageTimer_ > 0.0f)
+    {
+        bagMessageTimer_ -= SceneManager::GetInstance().GetDeltaTime();
+        if (bagMessageTimer_ <= 0.0f)
+        {
+            bagMessage_.clear();
+        }
+    }
+
     // 開閉
     if (IsBag)
     {
         isBagOpen_ = !isBagOpen_;
+
+        if (isBagOpen_)
+        {
+            // 開いた時に、今の装備の表示名を取得しておく
+            RefreshEquippedLabel(player);
+        }
 
         // 開く時は、カーソルを範囲内に収める
         int maxIndex = bag_.GetSlotNum() - 1;
@@ -358,6 +385,14 @@ void ItemManager::UseBagItem(std::shared_ptr<Player> player, int slotIndex)
     const auto& slots = bag_.GetSlots();
     if (slotIndex < 0 || slotIndex >= static_cast<int>(slots.size())) return;
 
+    // 武器（装備品）は、使うのではなく装備する
+    const ItemParam param = ItemDataTable::GetParam(ItemBase::TypeToName(slots[slotIndex].type));
+    if (!param.weapon.empty())
+    {
+        EquipFromBag(player, slotIndex, param);
+        return;
+    }
+
     // 効果を発動するために、その種類のアイテムを一時的に生成する（モデルは読み込まない）
     auto item = CreateItem(slots[slotIndex].type,
         VGet(0.0f, 0.0f, 0.0f), VGet(1.0f, 1.0f, 1.0f), VGet(0.0f, 0.0f, 0.0f));
@@ -374,6 +409,86 @@ void ItemManager::UseBagItem(std::shared_ptr<Player> player, int slotIndex)
     {
         bagCursor_ = maxIndex > 0 ? maxIndex : 0;
     }
+}
+
+void ItemManager::EquipFromBag(std::shared_ptr<Player> player, int slotIndex, const ItemParam& param)
+{
+
+    const WEAPON_TYPE newWeapon = NameToWeaponType(param.weapon);
+    const WEAPON_TYPE oldWeapon = player->GetMainWeaponType();
+
+    if (newWeapon == oldWeapon)
+    {
+        ShowBagMessage("すでに装備しています");
+        return;
+    }
+
+    if (!player->CanChangeWeapon())
+    {
+        ShowBagMessage("今は装備を変更できません（待機・移動中のみ）");
+        return;
+    }
+
+    // モデルやアニメーションを切り替える。失敗した場合は、バッグも装備もそのまま
+    if (!player->ChangeMainWeapon(newWeapon))
+    {
+        ShowBagMessage("装備できませんでした");
+        return;
+    }
+
+    // 装備した武器をバッグから1つ減らし、外した武器をバッグへ入れる
+    // （先に減らすので、枠が1つ空き、外した武器は必ず入る）
+    bag_.RemoveOne(slotIndex);
+
+    std::string oldItemName;
+    ItemBase::TYPE oldType;
+    if (ItemDataTable::FindItemNameByWeapon(WeaponTypeToName(oldWeapon), oldItemName) &&
+        ItemBase::NameToType(oldItemName, oldType))
+    {
+        bag_.Add(oldType);
+    }
+
+    // 枠が変わった場合に、カーソルが範囲外にならないようにする
+    int maxIndex = bag_.GetSlotNum() - 1;
+    if (bagCursor_ > maxIndex)
+    {
+        bagCursor_ = maxIndex > 0 ? maxIndex : 0;
+    }
+
+    RefreshEquippedLabel(player);
+    ShowBagMessage(param.name + "を装備した");
+
+}
+
+void ItemManager::ShowBagMessage(const std::string& message)
+{
+    bagMessage_ = message;
+    bagMessageTimer_ = BAG_MESSAGE_TIME;
+}
+
+void ItemManager::RefreshEquippedLabel(const std::shared_ptr<Player>& player)
+{
+
+    equippedWeaponLabel_.clear();
+
+    if (!player)
+    {
+        return;
+    }
+
+    // 装備中の武器に対応するアイテムの表示名（item_param.csv の name）を使う。無ければ武器の種類名
+    const std::string weaponName = WeaponTypeToName(player->GetMainWeaponType());
+
+    std::string itemName;
+    if (ItemDataTable::FindItemNameByWeapon(weaponName, itemName))
+    {
+        equippedWeaponLabel_ = ItemDataTable::GetParam(itemName).name;
+    }
+    else
+    {
+        equippedWeaponLabel_ = weaponName;
+    }
+
 }
 
 void ItemManager::DrawBag(void) const
@@ -401,6 +516,25 @@ void ItemManager::DrawBag(void) const
     SetFontSize(BAG_TITLE_FONT_SIZE);
     DrawFormatString(px + BAG_ROW_MARGIN, py + 16, GetColor(255, 255, 255),
         "バッグ  %d / %d", bag_.GetSlotNum(), ItemBag::SLOT_MAX);
+
+    // 装備中の武器（タイトルの右側）
+    if (!equippedWeaponLabel_.empty())
+    {
+        char equipText[96];
+        std::snprintf(equipText, sizeof(equipText), "E: %s", equippedWeaponLabel_.c_str());
+
+        SetFontSize(BAG_TEXT_FONT_SIZE);
+        int equipW = GetDrawStringWidth(equipText, static_cast<int>(std::strlen(equipText)));
+        DrawString(px + BAG_PANEL_W - BAG_ROW_MARGIN - equipW, py + 22, equipText,
+            GetColor(255, 220, 80));
+    }
+
+    // 一時メッセージ（装備した・装備できない など）
+    if (!bagMessage_.empty())
+    {
+        SetFontSize(BAG_HINT_FONT_SIZE);
+        DrawString(px + BAG_ROW_MARGIN, py + 48, bagMessage_.c_str(), GetColor(255, 200, 120));
+    }
 
     // アイテム一覧
     SetFontSize(BAG_TEXT_FONT_SIZE);
@@ -437,7 +571,14 @@ void ItemManager::DrawBag(void) const
 
         // 個数（右寄せ）
         char countText[16];
-        std::snprintf(countText, sizeof(countText), "x %d", slots[i].count);
+        if (info.weapon.empty())
+        {
+            std::snprintf(countText, sizeof(countText), "x %d", slots[i].count);
+        }
+        else
+        {
+            std::snprintf(countText, sizeof(countText), "[装備]");
+        }
         int countW = GetDrawStringWidth(countText, static_cast<int>(std::strlen(countText)));
         DrawString(px + BAG_PANEL_W - BAG_ROW_MARGIN - countW, textY, countText, color);
     }

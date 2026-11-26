@@ -139,6 +139,16 @@ void GameScene::Init(void)
 		AddHitCollider(player_->GetOwnCollider(static_cast<int>
 			(CharactorBase::COLLIDER_TYPE::CAPSULE)));
 
+
+	for (auto& enemy : enemyManager_->GetEnemies())
+	{
+		// 例：stage（Stage*）と enemy（std::shared_ptr<EnemyBase> または EnemyBase*）がある場合
+		if (stage_ != nullptr && enemy != nullptr)
+		{
+			enemy->SetWaypointGraph(&stage_->GetWaypointGraph());
+		}
+	}
+
 	// 追従カメラモードに変更
 	Camera* camera = sceMng_.GetCamera();
 	camera->SetFollow(&player_->GetTransform());

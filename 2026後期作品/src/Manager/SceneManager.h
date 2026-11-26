@@ -4,6 +4,8 @@
 class SceneBase;
 class Fader;
 class Camera;
+class PixelMaterial;
+class PixelRenderer;
 
 class SceneManager
 {
@@ -92,9 +94,11 @@ private:
 	bool isSceneChanging_;
 
 	// シェイク用
-	int shakePs_;          // ピクセルシェーダー
-	int shakeCbuf_;        // 定数バッファ
+	PixelMaterial* shakeMaterial_;
+	PixelRenderer* shakeRenderer_;      
+
 	float shakePower_;     // 現在の強さ(UV単位)
+	float shakeTime_;
 
 	// ロード画面の進行段階
 	enum class LOAD_PHASE

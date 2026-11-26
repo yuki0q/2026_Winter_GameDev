@@ -1,3 +1,5 @@
 ﻿# 敵を倒した時のドロップ（rate は % で、100なら必ずドロップ）,,
 enemy,item,rate
 ALTER,HP_POTION,100
+WIZARD,WEAPON_GREAT_SWORD,100
+OGRE,GOLD,100

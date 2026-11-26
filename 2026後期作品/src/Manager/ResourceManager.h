@@ -24,6 +24,7 @@ public:
 		IMG_TITLE,
 		IMG_TITLE_LOGO,
 		MAIN_STAGE,
+		MAIN_STAGE_COLLISION,
 	};
 
 	// 明示的にインステンスを生成する

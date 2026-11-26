@@ -49,6 +49,27 @@ ItemParam ItemDataTable::GetParam(const std::string& type)
     return it->second;
 }
 
+bool ItemDataTable::FindItemNameByWeapon(const std::string& weapon, std::string& outItemName)
+{
+    EnsureLoaded();
+
+    if (weapon.empty())
+    {
+        return false;
+    }
+
+    for (const auto& pair : params_)
+    {
+        if (pair.second.weapon == weapon)
+        {
+            outItemName = pair.first;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 const std::vector<ItemSpawnData>& ItemDataTable::GetSpawns(void)
 {
     EnsureLoaded();
@@ -96,6 +117,12 @@ void ItemDataTable::LoadParam(void)
         p.pickupRange = CsvLoader::ToFloat(r[5], p.pickupRange);
         p.stackMax = CsvLoader::ToInt(r[6], p.stackMax);
         p.value = CsvLoader::ToInt(r[7], p.value);
+
+        // 装備品の場合の武器の種類（9列目。省略可）
+        if (r.size() >= 9)
+        {
+            p.weapon = r[8];
+        }
 
         params_[r[0]] = p;
     }

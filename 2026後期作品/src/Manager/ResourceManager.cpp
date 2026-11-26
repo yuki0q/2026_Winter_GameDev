@@ -69,8 +69,18 @@ void ResourceManager::Init(void)
 	res = new RES(RES_T::MODEL, PATH_MDL + "Charactor/Item/Gold.mv1");
 	resourcesMap_.emplace(SRC::MDL_GOLD, res);
 
-	res = new RES(RES_T::MODEL, PATH_MDL + "Stage/MainPlanet.mv1");
+	res = new RES(RES_T::MODEL, PATH_MDL + "Stage/dungeon/dungeonCol.mv1");
+	resourcesMap_.emplace(SRC::MAIN_STAGE_COLLISION, res);
+
+	res = new RES(RES_T::MODEL, PATH_MDL + "Stage/dungeon/dungeon.mv1");
 	resourcesMap_.emplace(SRC::MAIN_STAGE, res);
+
+	/*res = new RES(RES_T::MODEL, PATH_MDL + "Stage/MainPlanet.mv1");
+	resourcesMap_.emplace(SRC::MAIN_STAGE_COLLISION, res);
+
+	res = new RES(RES_T::MODEL, PATH_MDL + "Stage/MainPlanet.mv1");
+	resourcesMap_.emplace(SRC::MAIN_STAGE, res);*/
+
 
 //	res = new RES(RES_T::FONT, PATH_FONT + "WanpakuRuikaMonoSeikyo-04.TTF");
 

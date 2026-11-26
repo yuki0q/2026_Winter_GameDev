@@ -5,6 +5,60 @@
 #include "../Player.h"
 #include "EnemyBase.h"
 
+namespace
+{
+    // 経路上の各ウェイポイントと対応ノードID（文字列）をまとめて取得するヘルパ
+    bool BuildPathWithNodes(
+        const WaypointGraph& graph,
+        const VECTOR& startPos,
+        const VECTOR& goalPos,
+        std::vector<VECTOR>& outPoints,
+        std::vector<std::string>& outNodeIds)
+    {
+        outPoints.clear();
+        outNodeIds.clear();
+
+        // WaypointGraph::FindPath は [通過ノード座標..., goalPos] を返す前提
+        std::vector<VECTOR> rawPath;
+        if (!graph.FindPath(startPos, goalPos, rawPath) || rawPath.empty())
+        {
+            return false;
+        }
+
+        const auto& nodes = graph.GetNodes();
+        for (size_t i = 0; i < rawPath.size(); ++i)
+        {
+            const VECTOR& pt = rawPath[i];
+            outPoints.push_back(pt);
+
+            if (i + 1 < rawPath.size())
+            {
+                std::string matchedId;
+                for (const auto& pair : nodes)
+                {
+                    const WaypointNode& node = pair.second;
+                    float dx = node.pos.x - pt.x;
+                    float dy = node.pos.y - pt.y;
+                    float dz = node.pos.z - pt.z;
+                    if ((dx * dx + dy * dy + dz * dz) <= 0.001f)
+                    {
+                        matchedId = node.id;
+                        break;
+                    }
+                }
+                outNodeIds.push_back(matchedId);
+            }
+            else
+            {
+                // 最終目標点（プレイヤー位置など）
+                outNodeIds.push_back("");
+            }
+        }
+
+        return !outPoints.empty();
+    }
+}
+
 EnemyBase::EnemyBase(ENEMY_TYPE type)
     : 
     enemyType_(type),
@@ -259,6 +313,18 @@ void EnemyBase::DrawDebug(void)
 
     DrawLine3D(drawPos, drawLeftEnd, GetColor(255, 255, 0));
     DrawLine3D(drawPos, drawRightEnd, GetColor(255, 255, 0));
+
+    // EnemyBase::DrawDebug() 内の末尾などに追加する例
+    if (followPathIndex_ < followPath_.size())
+    {
+        VECTOR prev = VAdd(transform_.pos, VGet(0.0f, 15.0f, 0.0f));
+        for (size_t i = followPathIndex_; i < followPath_.size(); ++i)
+        {
+            VECTOR cur = VAdd(followPath_[i], VGet(0.0f, 15.0f, 0.0f));
+            DrawLine3D(prev, cur, GetColor(255, 100, 255));
+            prev = cur;
+        }
+    }
 }
 
 void EnemyBase::SetPosition(VECTOR spawnPos)
@@ -386,4 +452,139 @@ void EnemyBase::InitFacing(void)
     // 索敵の基準方向も同じ向きにそろえておく
     baseQuaRot_ = transform_.quaRot;
     currentSearchQuaRot_ = transform_.quaRot;
+}
+
+void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,
+    float repathInterval, float arrivalMarginRadius)
+{
+    const VECTOR currentPos = transform_.pos;
+
+    VECTOR goalDiff = VSub(targetPos, lastPathGoal_);
+    goalDiff.y = 0.0f;
+    const float goalMoveDistSq = VDot(goalDiff, goalDiff);
+    const float repathDistThresholdSq = 150.0f * 150.0f; // 頻繁な再探索を防ぐため少し広めに設定
+
+    repathTimer_ -= 1.0f; // deltaTime 運用の場合は scnMng_.GetDeltaTime() に変更
+
+    const bool needRepath =
+        followPath_.empty() ||
+        followPathIndex_ >= followPath_.size() ||
+        repathTimer_ <= 0.0f ||
+        goalMoveDistSq >= repathDistThresholdSq;
+
+    if (needRepath)
+    {
+        bool gotPath = false;
+        if (waypointGraph_ != nullptr)
+        {
+            std::vector<VECTOR> newPoints;
+            std::vector<std::string> newNodeIds;
+            if (BuildPathWithNodes(*waypointGraph_, currentPos, targetPos, newPoints, newNodeIds))
+            {
+                followPath_ = std::move(newPoints);
+                followPathNodeIds_ = std::move(newNodeIds);
+                followPathIndex_ = 0;
+
+                // 先頭ノード(0)をすでに通り過ぎて2番目(1)へ向かう途中なら、0番目をスキップして後戻りを防ぐ
+                if (followPath_.size() >= 2)
+                {
+                    VECTOR toFirst = VSub(followPath_[0], currentPos);
+                    toFirst.y = 0.0f;
+                    VECTOR firstToSecond = VSub(followPath_[1], followPath_[0]);
+                    firstToSecond.y = 0.0f;
+
+                    if (VDot(toFirst, firstToSecond) < 0.0f)
+                    {
+                        followPathIndex_ = 1;
+                    }
+                }
+
+                lastPathGoal_ = targetPos;
+                gotPath = true;
+            }
+        }
+
+        // WaypointGraph 未設定、または経路が取れなかった場合は目標へ直接向かうフォールバック
+        if (!gotPath)
+        {
+            followPath_.clear();
+            followPathNodeIds_.clear();
+            followPath_.push_back(targetPos);
+            followPathNodeIds_.push_back("");
+            followPathIndex_ = 0;
+            lastPathGoal_ = targetPos;
+        }
+
+        repathTimer_ = repathInterval;
+    }
+
+    // 現在のウェイポイント到達判定
+    const float fallbackArriveDist = (arrivalMarginRadius > 0.0f) ? arrivalMarginRadius : 60.0f;
+    const float fallbackArriveDistSq = fallbackArriveDist * fallbackArriveDist;
+
+    while (followPathIndex_ < followPath_.size())
+    {
+        const VECTOR& wpPos = followPath_[followPathIndex_];
+        const std::string& nodeId = (followPathIndex_ < followPathNodeIds_.size())
+            ? followPathNodeIds_[followPathIndex_]
+            : "";
+
+        bool arrived = false;
+        if (waypointGraph_ != nullptr && !nodeId.empty())
+        {
+            arrived = waypointGraph_->IsHitNodeCircleXZ(nodeId, currentPos, arrivalMarginRadius);
+        }
+        else
+        {
+            VECTOR toWp = VSub(wpPos, currentPos);
+            toWp.y = 0.0f;
+            arrived = (VDot(toWp, toWp) <= fallbackArriveDistSq);
+        }
+
+        if (arrived)
+        {
+            ++followPathIndex_;
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    // 全ての経路点に到達済みなら停止（目標付近での往復を防止）
+    if (followPathIndex_ >= followPath_.size())
+    {
+        moveDir_ = AsoUtility::VECTOR_ZERO;
+        movePow_ = AsoUtility::VECTOR_ZERO;
+        return;
+    }
+
+    // 次の移動先を決定
+    const VECTOR& nextWaypoint = followPath_[followPathIndex_];
+    VECTOR dir = VSub(nextWaypoint, currentPos);
+    dir.y = 0.0f;
+    float dist = VSize(dir);
+
+    if (dist > 0.001f)
+    {
+        moveDir_ = VScale(dir, 1.0f / dist);
+        transform_.rot = moveDir_;
+
+        // 1フレームの移動量が残り距離を超えないように制限
+        float step = (dist < speed) ? dist : speed;
+        movePow_ = VScale(moveDir_, step);
+    }
+    else
+    {
+        moveDir_ = AsoUtility::VECTOR_ZERO;
+        movePow_ = AsoUtility::VECTOR_ZERO;
+    }
+}
+
+void EnemyBase::ClearFollowPath(void)
+{
+    followPath_.clear();
+    followPathNodeIds_.clear();
+    followPathIndex_ = 0;
+    repathTimer_ = 0.0f;
 }

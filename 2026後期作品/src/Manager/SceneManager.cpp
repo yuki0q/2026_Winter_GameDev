@@ -9,6 +9,8 @@
 #include "../Scene/PauseScene.h"
 #include "../Scene/GameOverScene.h"
 #include "../Scene/ClearScene.h"
+#include "../Renderer/PixelMaterial.h"
+#include "../Renderer/PixelRenderer.h"
 #include "Camera.h"
 //#include "ResourceManager.h"
 #include "SceneManager.h"
@@ -79,23 +81,42 @@ void SceneManager::Init(void)
 	isWarmingUp_ = false;
 	loadingFont_ = CreateFontToHandle(nullptr, LOADING_FONT_SIZE, 3, DX_FONTTYPE_ANTIALIASING);
 
-	//// オフスクリーン(メイン描画先)
-	//int sx, sy;
-	//GetDrawScreenSize(&sx, &sy);
-	//mainScreen_ = MakeScreen(sx, sy, FALSE);
-
-	//// カメラシェイク用シェーダー
-	//shakePs_ = LoadPixelShader("Data/Shader/CameraShake.pso");
-	//shakeCbuf_ = CreateShaderConstantBuffer(sizeof(float) * 4);
-
 	// 初期シーンの設定
 	DoChangeScene(SCENE_ID::TITLE);
 	//DoChangeScene(SCENE_ID::GAME);
 
-	mainScreen_ = -1;
-	shakePs_ = -1;
-	shakeCbuf_ = -1;
-	shakePower_ = 0.0f;
+	//// 画面サイズを取得
+	//int sx, sy;
+	//GetDrawScreenSize(&sx, &sy);
+
+	//// オフスクリーン作成
+	//mainScreen_ = MakeScreen(sx, sy, TRUE);
+
+	//// シェイク用パラメータ
+	//shakePower_ = 0.0f;
+	//shakeTime_ = 0.0f;
+
+	//// ピクセルマテリアル作成
+	//shakeMaterial_ = new PixelMaterial(
+	//	"CameraShake.pso", 1
+	//);
+
+	//// 初期定数バッファ
+	//shakeMaterial_->AddConstBuf(
+	//	{ 0.0f, 0.0f, 0.0f, 0.0f }
+	//);
+
+	//// オフスクリーンをテクスチャとして登録
+	//shakeMaterial_->AddTextureBuf(mainScreen_);
+
+	//// ピクセルレンダラー作成
+	//shakeRenderer_ = new PixelRenderer(*shakeMaterial_);
+
+	//// 画面全体を覆う四角形
+	//shakeRenderer_->MakeSquereVertex(
+	//	{ 0, 0 },
+	//	{ sx, sy }
+	//);
 }
 
 void SceneManager::Init3D(void)
@@ -167,6 +188,8 @@ void SceneManager::Update(void)
 			scene_->Update(); // 通常時の更新
 		}
 	}
+	// シェイク用時間
+	//shakeTime_ += deltaTime_;
 
 	// カメラ更新
 	camera_->Update();
@@ -189,6 +212,12 @@ void SceneManager::Draw(void)
 		DrawLoading();
 		return;
 	}
+
+	//------------------------------
+	// オフスクリーンに切り替える
+	/*SetDrawScreen(mainScreen_);
+	ClearDrawScreen();*/
+	//-------------------------------
 
 	// カメラ設定
 	camera_->SetBeforeDraw();
@@ -224,10 +253,43 @@ void SceneManager::Draw(void)
 	// 暗転・明転
 	fader_->Draw();
 
+	//-----------------------------------------
+	//// 描画先をバックバッファに戻す
+	//SetDrawScreen(DX_SCREEN_BACK);
+	//ClearDrawScreen();
+
+	//// シェーダーに渡すパラメータ
+	//shakeMaterial_->SetConstBuf(
+	//	0,
+	//	{ shakePower_, shakeTime_, 0.0f, 0.0f }
+	//);
+
+	//// シェーダーを適用して画面全体を描画
+	//shakeRenderer_->Draw();
+	//-----------------------------------------
 }
 
 void SceneManager::Destroy(void)
 {
+	//// シェイク用リソースの解放
+	//if (shakeRenderer_ != nullptr)
+	//{
+	//	delete shakeRenderer_;
+	//	shakeRenderer_ = nullptr;
+	//}
+
+	//if (shakeMaterial_ != nullptr)
+	//{
+	//	delete shakeMaterial_;
+	//	shakeMaterial_ = nullptr;
+	//}
+
+	//if (mainScreen_ != -1)
+	//{
+	//	DeleteGraph(mainScreen_);
+	//	mainScreen_ = -1;
+	//}
+
 	// シーンの解放
 	if (scene_ != nullptr)
 	{
@@ -305,9 +367,10 @@ void SceneManager::SetShakePower(float power)
 SceneManager::SceneManager(void)
 	:
 	mainScreen_(),
-	shakePs_(),
-	shakeCbuf_(),
-	shakePower_()
+	shakeMaterial_(nullptr),
+	shakeRenderer_(nullptr),
+	shakePower_(0.0f),
+	shakeTime_(0.0f)
 {
 
 	sceneId_ = SCENE_ID::NONE;

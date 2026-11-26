@@ -12,7 +12,9 @@
 #include "../Weapon/WeaponSword.h"
 #include "../Weapon/WeaponGreatSword.h"
 #include "../Weapon/WeaponShield.h"
+#include <algorithm>
 #include <map>
+#include <vector>
 #include <string>
 #include <cmath>
 
@@ -93,7 +95,8 @@ Player::Player(void)
 	isWarning_(false),
 	isSlash_(false),
 	ultGage_(0),
-	maxUltGage_(ULT_MAX)
+	maxUltGage_(ULT_MAX),
+	slashCooldown_()
 {
 	// CSVからパラメータを取得（Init()より前に確定させる）
 	param_ = PlayerDataTable::GetParam();
@@ -132,7 +135,8 @@ void Player::Release(void)
 void Player::OnDamage(int damage ,VECTOR attackedPos)
 {
 	if (hp_ <= 0 || (currentState_ == STATE::DAMAGE) || (currentState_ == STATE::PARRYATTACK)
-		|| (currentState_ == STATE::AVOID)) return;
+		|| (currentState_ == STATE::AVOID) || (currentState_ == STATE::PREV_ULT_ATTACK)
+		|| (currentState_ == STATE::ULT_ATTACK)) return;
 
 	hp_ -= damage;
 
@@ -319,6 +323,14 @@ int Player::CalcAttackDamage(int baseDamage) const
 	return damage < 1 ? 1 : damage;
 }
 
+void Player::AddUltGage(int ultGage)
+{
+	if (ultGage_ >= ULT_MAX) return;
+	ultGage_ += ultGage;
+
+	if (ultGage_ > 100) ultGage_ = 100;
+}
+
 
 void Player::CreateSlash(void)
 {
@@ -344,7 +356,7 @@ void Player::CreateSlash(void)
 	}
 
 	isSlash_ = false;
-	ultGage_ -= 100;
+	ultGage_ -= ULT_MAX;
 }
 
 void Player::UpdateSlash(void)
@@ -412,22 +424,33 @@ void Player::ResetCombo(void)
 
 void Player::ChangeState(STATE state)
 {
+	// 必殺技前のカメラ演出を終える（PREV_ULT_ATTACK から別のステートへ移る時。通常は ULT_ATTACK への移行）
+	// 被ダメージや死亡で中断された場合も、ここで確実にカメラを元の向きへ戻す
+	if (currentState_ == STATE::PREV_ULT_ATTACK && state != STATE::PREV_ULT_ATTACK)
+	{
+		Camera* camera = scnMng_.GetCamera();
+		if (camera)
+		{
+			camera->EndFrontView();
+		}
+	}
+
 	currentState_ = state;
 
 	switch (currentState_)
 	{
 	case STATE::IDLE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+		PlayAnim(ANIM_TYPE::IDLE, true);
 		moveDir_ = Quaternion::PosAxis(transform_.quaRot, AsoUtility::DIR_F);
 		break;
 	case STATE::WALK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::WALK), true);
+		PlayAnim(ANIM_TYPE::WALK, true);
 		break;
 	case STATE::RUN:
-		animController_->Play(static_cast<int>(ANIM_TYPE::WEAPON_RUN), true);
+		PlayAnim(ANIM_TYPE::WEAPON_RUN, true);
 		break;
 	case STATE::AVOID:
-		animController_->Play(static_cast<int>(ANIM_TYPE::AVOID), false);
+		PlayAnim(ANIM_TYPE::AVOID, false);
 		break;
 	case STATE::ATTACK:
 		// 猶予からの再開でも新規でも、攻撃中は猶予を使わない（終了時に改めて設定する）
@@ -440,28 +463,28 @@ void Player::ChangeState(STATE state)
 		// 攻撃ステップに応じたアニメーションの再生
 		if (attackStep_ == 0)
 		{
-			animController_->Play(static_cast<int>(ANIM_TYPE::DASH_ATTACK), false);
+			PlayAnim(ANIM_TYPE::DASH_ATTACK, false);
 		}
 		if (attackStep_ == 1)
 		{
-			animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+			PlayAnim(ANIM_TYPE::ATTACK_1, false);
 		}
 		else if (attackStep_ == 2)
 		{
-			animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_2), false);
+			PlayAnim(ANIM_TYPE::ATTACK_2, false);
 		}
 		else if (attackStep_ == 3)
 		{
-			animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_3), false);
+			PlayAnim(ANIM_TYPE::ATTACK_3, false);
 		}
 		else if (attackStep_ == 4)
 		{
-			animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_4), false);
+			PlayAnim(ANIM_TYPE::ATTACK_4, false);
 		}
 
 		break;
 	case STATE::PARRY:
-		animController_->Play(static_cast<int>(ANIM_TYPE::PARRY), false);
+		PlayAnim(ANIM_TYPE::PARRY, false);
 		isDashEnable_ = false;
 		{
 			Camera* camera = scnMng_.GetCamera();
@@ -478,17 +501,17 @@ void Player::ChangeState(STATE state)
 		}
 		break;
 	case STATE::PARRYED:
-		animController_->Play(static_cast<int>(ANIM_TYPE::PARRYED), false);
+		PlayAnim(ANIM_TYPE::PARRYED, false);
 		parryedBackSpeed_ = style_.parryedBackSpeed;
 		moveDir_ = Quaternion::PosAxis(transform_.quaRot, AsoUtility::DIR_F);
 		isDashEnable_ = false;
 		break;
 	case STATE::PARRYATTACK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::PARRYATTACK), false);
+		PlayAnim(ANIM_TYPE::PARRYATTACK, false);
 		isDashEnable_ = false;
 		break;
 	case STATE::PREV_ULT_ATTACK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::PREV_SLASH_ATTACK), false);
+		PlayAnim(ANIM_TYPE::PREV_SLASH_ATTACK, false);
 		isDashEnable_ = false;
 		isSlash_ = false;
 		{
@@ -501,25 +524,25 @@ void Player::ChangeState(STATE state)
 				VECTOR zoomPoint2 = VAdd(transform_.pos, VScale(forward, 150.0f)); // 前方150の地点
 
 				// 演出時間（例: 1.5秒間ズーム）
-				camera->TriggerZoomIn(zoomPoint1, zoomPoint2, 1.0f);
+				//camera->TriggerZoomIn(zoomPoint1, zoomPoint2, 1.0f);
 
 				camera->StartEventShot(Camera::EVENT_SHOT::FRONT);
 			}
 		}
 		break;
 	case STATE::ULT_ATTACK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::SLASH_ATTACK), false);
+		PlayAnim(ANIM_TYPE::SLASH_ATTACK, false);
 		isDashEnable_ = false;
 		isSlash_ = true;
 		break;
 	case STATE::DAMAGE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DAMAGE), false);
+		PlayAnim(ANIM_TYPE::DAMAGE, false);
 		// 攻撃終了時は判定をオフにする
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		isDashEnable_ = false;
 		break;
 	case STATE::DIE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DIE), false);
+		PlayAnim(ANIM_TYPE::DIE, false);
 		// 攻撃終了時は判定をオフにする
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		break;
@@ -606,7 +629,7 @@ void Player::UpdateIdle(void)
 	}
 
 	// 必殺技
-	if (IsUlt && ultGage_ >= 100)
+	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
 		ChangeState(STATE::PREV_ULT_ATTACK);
 		return;
@@ -656,7 +679,7 @@ void Player::UpdateWalk(void)
 		return;
 	}
 	// 必殺技
-	if (IsUlt && ultGage_ >= 100)
+	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
 		ChangeState(STATE::PREV_ULT_ATTACK);
 		return;
@@ -707,7 +730,7 @@ void Player::UpdateRun(void)
 		return;
 	}
 
-	if (IsUlt && ultGage_ >= 100)
+	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
 		ChangeState(STATE::PREV_ULT_ATTACK);
 		return;
@@ -754,7 +777,7 @@ void Player::UpdateAvoid(void)
 	}
 
 	// 必殺技
-	if (IsUlt && ultGage_ >= 100)
+	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
 		ChangeState(STATE::PREV_ULT_ATTACK);
 		return;
@@ -831,7 +854,7 @@ void Player::UpdateAttack(void)
 	}
 
 	// 必殺技
-	if (IsUlt && ultGage_ >= 100)
+	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
 		attackStep_ = 0;
 		hasComboInput_ = false;
@@ -1138,21 +1161,123 @@ void Player::InitAnimation(void)
 		{ "DIE",          ANIM_TYPE::DIE },
 	};
 
-	// 共通アニメ + メイン武器専用アニメ（同名は武器専用が優先）
-	for (const auto& anim : PlayerDataTable::GetAnims(param_.mainWeapon))
+	// 持ち替えで使う全ての武器の分を、あらかじめ登録しておく（共通アニメ + 武器専用アニメ。同名は武器専用が優先）
+	// 武器ごとに、アニメーション番号を GetAnimOffset の分だけずらして登録する。
+	// 持ち替えの時に読み込み直さずに済み、再生する番号を切り替えるだけで動きが変わる
+	std::vector<std::string> weaponNames = PlayerDataTable::GetAnimWeaponNames();
+	if (std::find(weaponNames.begin(), weaponNames.end(), param_.mainWeapon) == weaponNames.end())
 	{
-		auto it = NAME_TO_ANIM.find(anim.name);
-		if (it == NAME_TO_ANIM.end())
+		// メイン武器の行が player_anim.csv に無くても、共通アニメだけは登録する
+		weaponNames.push_back(param_.mainWeapon);
+	}
+
+	for (const auto& weaponName : weaponNames)
+	{
+		const WEAPON_TYPE weaponType = NameToWeaponType(weaponName);
+		if (weaponType == WEAPON_TYPE::NONE)
 		{
-			// CSVに書いたが対応表に無い名前は無視
+			// 武器として解釈できない名前は無視
 			continue;
 		}
 
-		animController_->Add(static_cast<int>(it->second), anim.speed,
-			Application::PATH_MODEL + anim.path);
+		const int offset = GetAnimOffset(weaponType);
+
+		for (const auto& anim : PlayerDataTable::GetAnims(weaponName))
+		{
+			auto it = NAME_TO_ANIM.find(anim.name);
+			if (it == NAME_TO_ANIM.end())
+			{
+				// CSVに書いたが対応表に無い名前は無視
+				continue;
+			}
+
+			animController_->Add(static_cast<int>(it->second) + offset, anim.speed,
+				Application::PATH_MODEL + anim.path);
+		}
 	}
 
-	animController_->Play(static_cast<int>(ANIM_TYPE::IDLE));
+	// 今のメイン武器の分のアニメを再生する
+	animOffset_ = GetAnimOffset(mainWeaponType_);
+	PlayAnim(ANIM_TYPE::IDLE);
+}
+
+void Player::PlayAnim(ANIM_TYPE type)
+{
+	animController_->Play(static_cast<int>(type) + animOffset_);
+}
+
+void Player::PlayAnim(ANIM_TYPE type, bool isLoop)
+{
+	animController_->Play(static_cast<int>(type) + animOffset_, isLoop);
+}
+
+int Player::GetAnimOffset(WEAPON_TYPE type)
+{
+	return static_cast<int>(type) * ANIM_ID_STRIDE;
+}
+
+bool Player::CanChangeWeapon(void) const
+{
+	// 攻撃・回避・パリィ・被ダメージ中などは、アニメーションが武器ごとに違うので持ち替えない
+	if (isDead_)
+	{
+		return false;
+	}
+
+	return currentState_ == STATE::IDLE ||
+		currentState_ == STATE::WALK ||
+		currentState_ == STATE::RUN;
+}
+
+bool Player::ChangeMainWeapon(WEAPON_TYPE type)
+{
+
+	if (type == WEAPON_TYPE::NONE || type == mainWeaponType_ || !CanChangeWeapon())
+	{
+		return false;
+	}
+
+	// 新しい武器のモデルを先に用意する（読み込めなければ、何も変えずに終わる）
+	const int newHandle = LoadWeaponModel(type);
+	if (newHandle == -1)
+	{
+		return false;
+	}
+
+	// 今のメイン武器を外して、モデルを削除する
+	const WeaponParam oldParam =
+		PlayerDataTable::GetWeaponParam(WeaponTypeToName(mainWeaponType_));
+	weaponManager_->UnequipWeapon(SlotFromName(oldParam.slot));
+	if (mainHandle_ != -1)
+	{
+		MV1DeleteModel(mainHandle_);
+	}
+
+	// 新しい武器に切り替える
+	mainHandle_ = newHandle;
+	mainWeaponType_ = type;
+	param_.mainWeapon = WeaponTypeToName(type);
+
+	// 動きのパラメータ（歩く速さ・コンボ段数など）は、武器ごとの値へ
+	style_ = PlayerDataTable::GetStyle(param_.mainWeapon);
+
+	// モデル・攻撃判定・取り付け位置は weapon_param.csv の値で装備する
+	EquipFromTable(type, mainHandle_);
+
+	// 持ち替えた直後に、武器を手の位置へ合わせておく（バッグを開いている間は更新されないため）
+	weaponManager_->Update();
+
+	// アニメーションを、新しい武器の分に切り替える
+	animOffset_ = GetAnimOffset(type);
+
+	// コンボは持ち替えでリセットして、待機へ戻す
+	ResetCombo();
+	attackStep_ = 0;
+	hasComboInput_ = false;
+	ChangeState(STATE::IDLE);
+
+	return true;
+
 }
 
 void Player::InitPost(void)

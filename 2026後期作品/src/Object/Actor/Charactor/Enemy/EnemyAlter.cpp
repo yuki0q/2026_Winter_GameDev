@@ -251,24 +251,30 @@ void EnemyAlter::UpdateWalk(void)
 void EnemyAlter::UpdateRun(void)
 {
     VECTOR playerPos = player_->GetTransform().pos;
-    moveDir_ = VSub(playerPos, transform_.pos);
+   // 経路探索を使ってプレイヤーへ追従
+	UpdatePathFollow(playerPos, param_.runSpeed, 15.0f);
+
+   /* moveDir_ = VSub(playerPos, transform_.pos);
     moveDir_.y = 0.0f;
     transform_.rot = AsoUtility::VNormalize(moveDir_);
-    movePow_ = VScale(transform_.rot, param_.runSpeed);
+    movePow_ = VScale(transform_.rot, param_.runSpeed);*/
 
-    // 視界内にプレイヤーが入ったかチェック
-    if (!SearchCircle(playerPos))
-    {
-        AfterChase(playerPos);
+	// 視界内にプレイヤーが入ったかチェック
+	if (!SearchCircle(playerPos))
+	{
+		ClearFollowPath();
+		AfterChase(playerPos);
 
-        ChangeState(STATE::IDLE);
-    }
+		ChangeState(STATE::IDLE);
+		return;
+	}
 
-    // 攻撃範囲にプレイヤーが入ったかチェック
-    if (AttackCircle(playerPos))
-    {
-        ChangeState(STATE::PREV_ATTACK);
-    }
+	// 攻撃範囲にプレイヤーが入ったかチェック
+	if (AttackCircle(playerPos))
+	{
+		ClearFollowPath();
+		ChangeState(STATE::PREV_ATTACK);
+	}
 }
 
 void EnemyAlter::UpdatePrevAttack(void)

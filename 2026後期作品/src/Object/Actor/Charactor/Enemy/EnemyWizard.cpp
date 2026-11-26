@@ -5,6 +5,7 @@
 #include "../../../Collider/ColliderCapsule.h"
 #include "../../../Collider/ColliderLine.h"
 #include "../../../../Utility/AsoUtility.h"
+#include "../../../../Effect/EffekseerEffect.h"
 #include "../Player.h"
 #include "EnemyDataTable.h"
 #include <map>
@@ -90,6 +91,9 @@ void EnemyWizard::InitAnimation(void)
 
 void EnemyWizard::InitPost(void)
 {
+	EffekseerEffect::GetInstance()->CreateInstance();
+	EffekseerEffect::GetInstance()->Init();
+
 	hp_ = hpMax_ = param_.hp;
 	ChangeState(STATE::IDLE);
 }
@@ -143,6 +147,10 @@ void EnemyWizard::ChangeState(STATE state)
 		break;
 	case STATE::PREV_ATTACK:
 		animController_->Play(static_cast<int>(ANIM_TYPE::PREV_ATTACK), false);
+		// 取得した座標にエフェクトを発生させる
+		EffekseerEffect::GetInstance()->AttackLightEffect(
+			MV1GetFramePosition(transform_.modelId, 40),
+			{ 10.0f,10.0f,10.0f }, AsoUtility::VECTOR_ZERO);
 		break;
 	case STATE::ATTACK:
 		attackMotion_ = "ATTACK_1";
@@ -255,6 +263,7 @@ void EnemyWizard::UpdateRun(void)
 	// 見失ったら待機へ
 	if (!SearchCircle(playerPos))
 	{
+		ClearFollowPath();
 		AfterChase(playerPos);
 		ChangeState(STATE::IDLE);
 		return;
@@ -263,6 +272,7 @@ void EnemyWizard::UpdateRun(void)
 	// 近づかれすぎたら、距離を取る
 	if (dist < magicParam_.retreatDistance)
 	{
+		ClearFollowPath();
 		ChangeState(STATE::WALK);
 		return;
 	}
@@ -274,6 +284,7 @@ void EnemyWizard::UpdateRun(void)
 
 		if (castTimer_ <= 0.0f)
 		{
+			ClearFollowPath();
 			ChangeState(STATE::PREV_ATTACK);
 		}
 	}
@@ -282,6 +293,7 @@ void EnemyWizard::UpdateRun(void)
 		// 射程外：射程に入るまで近づく
 		SetHolding(false);
 		movePow_ = VScale(dir, param_.runSpeed);
+
 	}
 }
 

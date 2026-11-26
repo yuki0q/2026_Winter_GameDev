@@ -1,5 +1,7 @@
 #pragma once
 #include "ActorBase.h"
+#include "../Common/Transform.h"
+#include "../../Manager/WaypointGraph.h"
 
 class Stage : public ActorBase
 {
@@ -19,8 +21,8 @@ public:
 	void Draw(void)override;
 	void Release(void)override;
 
-	// 除外フレーム名称
-	//const std::vector<std::string> EXCLUDE_FRAME_NAMES = { "Mush", "Grass", };
+	const WaypointGraph& GetWaypointGraph(void) const { return waypointGraph_; }
+	void DrawDebug(void);
 
 protected:
 
@@ -45,10 +47,15 @@ private:
 
 	static constexpr VECTOR STAGE_DEFAULT_SCALE = { 1.0f,1.0f,1.0f };
 
+	// 当たり判定用モデル
+	Transform collStage_;
+
 	// 対象フレーム
 	const std::vector<std::string> TARGET_FRAME_NAMES =
 	{
 	"Ground",
 	};
+
+	WaypointGraph waypointGraph_;
 };
 

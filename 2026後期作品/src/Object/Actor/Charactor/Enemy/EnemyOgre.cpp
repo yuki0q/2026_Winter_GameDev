@@ -330,14 +330,13 @@ void EnemyOgre::UpdateWalk(void)
 void EnemyOgre::UpdateRun(void)
 {
     VECTOR playerPos = player_->GetTransform().pos;
-    moveDir_ = VSub(playerPos, transform_.pos);
-    moveDir_.y = 0.0f;
-    transform_.rot = AsoUtility::VNormalize(moveDir_);
-    movePow_ = VScale(transform_.rot, param_.runSpeed);
+    // 経路探索を使ってプレイヤーへ追従
+    UpdatePathFollow(playerPos, param_.runSpeed, 15.0f);
 
     // 視界内にプレイヤーが入ったかチェック
     if (!SearchCircle(playerPos))
     {
+        ClearFollowPath();
         AfterChase(playerPos);
 
         ChangeState(STATE::IDLE);
@@ -346,6 +345,7 @@ void EnemyOgre::UpdateRun(void)
     // 攻撃範囲にプレイヤーが入ったかチェック
     if (AttackCircle(playerPos))
     {
+        ClearFollowPath();
         ChangeState(STATE::PREV_ATTACK);
     }
 }

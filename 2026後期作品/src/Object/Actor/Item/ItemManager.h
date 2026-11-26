@@ -76,6 +76,18 @@ private:
     // バッグ内の指定枠のアイテムを使う
     void UseBagItem(std::shared_ptr<Player> player, int slotIndex);
 
+    // 装備品（武器）をバッグから装備する。今装備している武器は、バッグへ戻る
+    void EquipFromBag(std::shared_ptr<Player> player, int slotIndex, const ItemParam& param);
+
+    // バッグ画面に一定時間だけ出すメッセージ
+    void ShowBagMessage(const std::string& message);
+    std::string bagMessage_;
+    float bagMessageTimer_ = 0.0f;
+
+    // 今装備している武器の表示名（バッグ画面に出す）
+    std::string equippedWeaponLabel_;
+    void RefreshEquippedLabel(const std::shared_ptr<Player>& player);
+
     // ItemGold を取得したか（取得済みアイテムはリストから消えるため別に保持）
     bool isGoldCollected_ = false;
 

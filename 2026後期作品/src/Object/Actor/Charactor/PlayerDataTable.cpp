@@ -88,7 +88,6 @@ WeaponParam PlayerDataTable::GetWeaponParam(const std::string& weapon)
 
 float PlayerDataTable::GetAttackRate(const std::string& weapon, const std::string& motion)
 {
-
 	EnsureLoaded();
 
 	// 行が無いモーションは等倍（警告は出さない）
@@ -148,6 +147,24 @@ std::vector<PlayerAnimData> PlayerDataTable::GetAnims(const std::string& weapon)
 	}
 
 	return result;
+}
+
+std::vector<std::string> PlayerDataTable::GetAnimWeaponNames(void)
+{
+
+	EnsureLoaded();
+
+	std::vector<std::string> names;
+	for (const auto& pair : anims_)
+	{
+		if (pair.first != KEY_COMMON)
+		{
+			names.push_back(pair.first);
+		}
+	}
+
+	return names;
+
 }
 
 void PlayerDataTable::EnsureLoaded(void)

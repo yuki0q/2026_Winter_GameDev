@@ -96,6 +96,9 @@ public:
 	// COMMON（共通）に武器専用の行を重ね、同じ名前は武器専用が優先される
 	static std::vector<PlayerAnimData> GetAnims(const std::string& weapon);
 
+	// player_anim.csv に行がある武器名の一覧（COMMON を除く）。持ち替えで使うアニメを先に登録するのに使う
+	static std::vector<std::string> GetAnimWeaponNames(void);
+
 private:
 
 	static void EnsureLoaded(void);

@@ -19,6 +19,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\Object\Actor\Item\ItemWeapon.cpp" />
     <ClCompile Include="src\Object\Actor\Weapon\WeaponGreatSword.cpp" />
     <ClCompile Include="src\Object\Actor\Charactor\Enemy\EnemyWizard.cpp" />
     <ClCompile Include="src\Object\Actor\Item\ItemDataTable.cpp" />
@@ -84,8 +85,10 @@
     <ClCompile Include="src\Object\Actor\Weapon\WeaponSword.cpp" />
     <ClCompile Include="src\Object\Actor\Weapon\WeaponBase.cpp" />
     <ClCompile Include="src\Object\Actor\UI\UIGame.cpp" />
+    <ClCompile Include="src\Manager\WaypointGraph.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Object\Actor\Item\ItemWeapon.h" />
     <ClInclude Include="src\Object\Actor\Weapon\WeaponGreatSword.h" />
     <ClInclude Include="src\Common\FrameLimiter.h" />
     <ClInclude Include="src\Manager\ProjectileManager.h" />
@@ -152,6 +155,7 @@
     <ClInclude Include="src\Object\Actor\Weapon\WeaponSword.h" />
     <ClInclude Include="src\Object\Actor\Weapon\WeaponBase.h" />
     <ClInclude Include="src\Object\Actor\UI\UIGame.h" />
+    <ClInclude Include="src\Manager\WaypointGraph.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="src\Shader\PostEffect\CameraShake.hlsl">

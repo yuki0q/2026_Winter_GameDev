@@ -23,6 +23,8 @@ std::string ItemBase::TypeToName(TYPE type)
     case TYPE::HP_POTION: return "HP_POTION";
     case TYPE::GOLD:      return "GOLD";
     case TYPE::JEWEL:     return "JEWEL";
+    case TYPE::WEAPON_SWORD:       return "WEAPON_SWORD";
+    case TYPE::WEAPON_GREAT_SWORD: return "WEAPON_GREAT_SWORD";
     default:              return "";
     }
 }
@@ -31,7 +33,7 @@ bool ItemBase::NameToType(const std::string& name, TYPE& outType)
 {
     // 新しいアイテムを増やす時は、ここにも追加する
     static const TYPE ALL_TYPES[] = 
-    { TYPE::HP_POTION, TYPE::GOLD, TYPE::JEWEL };
+    { TYPE::HP_POTION, TYPE::GOLD, TYPE::JEWEL, TYPE::WEAPON_SWORD, TYPE::WEAPON_GREAT_SWORD };
 
     for (TYPE type : ALL_TYPES)
     {

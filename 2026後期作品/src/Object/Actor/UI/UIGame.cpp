@@ -44,6 +44,9 @@ void UIGame::Draw(void)
 	DrawBox(25, 80, 25 + ultGage * 2, 90, 0xffff00, TRUE);
 	DrawBox(25, 80, 25 + ultGageMax * 2, 90, 0xffffff, FALSE); // ˜gü
 
+	VECTOR playerPos = player_->GetTransform().pos;
+	DrawFormatString(10, 120, 0xffffff, " %.1f %.1f %.1f", playerPos.x, playerPos.y, playerPos.z);
+
 	// “G‚Ì‘Ì—Í‚â”‚È‚Ç‚ğ•`‰æ‚·‚éê‡
 	if (!enemyManager_)return;
 

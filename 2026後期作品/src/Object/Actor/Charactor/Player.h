@@ -89,6 +89,16 @@ public:
 	void SetWarning(bool isWarning) { isWarning_ = isWarning; }
 	bool IsWarning(void) const { return isWarning_; }
 
+	// 現在のメイン武器
+	WEAPON_TYPE GetMainWeaponType(void) const { return mainWeaponType_; }
+
+	// 武器を持ち替えられる状態か（待機・歩き・走りの間だけ）
+	bool CanChangeWeapon(void) const;
+
+	// メイン武器を持ち替える（モデル・当たり判定・アニメーション・動きのパラメータ・攻撃力が切り替わる）
+	// 持ち替えられなかった場合（同じ武器、持ち替えられない状態、モデルが読めない）は false
+	bool ChangeMainWeapon(WEAPON_TYPE type);
+
 	// 現在の攻撃モーション（コンボ段・ダッシュ攻撃・パリィ攻撃）に応じたダメージ倍率（player_attack.csv）
 	float GetAttackDamageRate(void) const;
 	// 武器の基本ダメージに、現在の攻撃モーションの倍率をかけた実際のダメージ量
@@ -100,7 +110,7 @@ public:
 
 	int GetUltMax(void)const { return maxUltGage_; }
 	int GetUltGage(void)const { return ultGage_; }
-	void AddUltGage(int ultGage) { ultGage_ += ultGage; }
+	void AddUltGage(int ultGage);
 
 private:
 
@@ -121,6 +131,18 @@ protected:
 
 	// 武器を生成して、weapon_param.csv の値でスロットに装備する
 	void EquipFromTable(WEAPON_TYPE type, int modelHandle);
+
+	// アニメーションの再生（装備中の武器の分の番号にずらして再生する）
+	void PlayAnim(ANIM_TYPE type);
+	void PlayAnim(ANIM_TYPE type, bool isLoop);
+
+	// 武器ごとのアニメーション番号のずらし幅と、武器種別に対応するずらし量
+	// （全武器のアニメを別の番号で先に登録しておき、持ち替えでは再生する番号を切り替えるだけにする）
+	static constexpr int ANIM_ID_STRIDE = 100;
+	static int GetAnimOffset(WEAPON_TYPE type);
+
+	// 装備中の武器に対応するアニメーション番号のずらし量
+	int animOffset_ = 0;
 
 	// 更新系
 	void UpdateProcess(void) override;
