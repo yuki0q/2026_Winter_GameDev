@@ -61,6 +61,18 @@ struct PlayerSlashParam
 	float spawnOffset = 80.0f;		// 発射位置の前方へのずれ
 };
 
+// 攻撃判定が出ている区間1件分（player_hit.csv）
+struct PlayerHitData
+{
+	float startFrame = 0.0f;	// 判定が出始めるアニメーションのフレーム（この値を含む）
+	float endFrame = 0.0f;		// 判定が終わるアニメーションのフレーム（この値は含まない）
+	bool isBone = false;		// false: 武器の判定  true: 体の部位（蹴りなど）の判定
+	std::string boneStart;		// 体の部位の判定：カプセルの片端になるモデルのフレーム（番号またはフレーム名）
+	std::string boneEnd;		// 体の部位の判定：もう片端（省略すると boneStart だけの球）
+	float radius = 30.0f;		// 体の部位の判定の半径
+	int damage = 10;			// 体の部位の判定の基本ダメージ（武器の判定は、武器のダメージを使う）
+};
+
 // アニメーション1件分（PlayerAnim.csv）
 struct PlayerAnimData
 {
@@ -92,6 +104,14 @@ public:
 	// motion は「ATTACK_1」「DASH_ATTACK」「PARRY_ATTACK」など。無ければ 1.0
 	static float GetAttackRate(const std::string& weapon, const std::string& motion);
 
+	// 攻撃判定が出ている区間の一覧（player_hit.csv）
+	// 武器専用の行を探し、無ければ COMMON の行を返す。
+	// 行が無いモーションは空を返す（従来どおり、攻撃中ずっと判定が出る）
+	static std::vector<PlayerHitData> GetHitWindows(const std::string& weapon, const std::string& motion);
+
+	// その武器で使えるアニメーション（共通を含む）に、指定の名前があるか
+	static bool HasAnim(const std::string& weapon, const std::string& animName);
+
 	// 武器種別ごとのアニメーション一覧
 	// COMMON（共通）に武器専用の行を重ね、同じ名前は武器専用が優先される
 	static std::vector<PlayerAnimData> GetAnims(const std::string& weapon);
@@ -108,6 +128,7 @@ private:
 	static void LoadAnim(void);
 	static void LoadAttack(void);
 	static void LoadSlash(void);
+	static void LoadHit(void);
 
 	static inline bool isLoaded_ = false;
 	static inline PlayerParam param_;
@@ -116,4 +137,5 @@ private:
 	static inline std::map<std::string, WeaponParam> weapons_;
 	static inline std::map<std::string, std::vector<PlayerAnimData>> anims_;
 	static inline std::map<std::string, std::map<std::string, float>> attackRates_;
+	static inline std::map<std::string, std::vector<PlayerHitData>> hits_;
 };

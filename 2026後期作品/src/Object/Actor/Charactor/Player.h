@@ -2,9 +2,14 @@
 #include "CharactorBase.h"
 #include "PlayerDataTable.h"
 #include "../Weapon/WeaponBase.h"
+#include <map>
+#include <memory>
+#include <string>
 #include <vector>
 #include <functional>
 #include <utility>
+
+class ColliderCapsule;
 
 class Player : public CharactorBase
 {
@@ -99,6 +104,15 @@ public:
 	// 持ち替えられなかった場合（同じ武器、持ち替えられない状態、モデルが読めない）は false
 	bool ChangeMainWeapon(WEAPON_TYPE type);
 
+	// 今有効な攻撃判定のコライダ（武器、または蹴りなどの体の部位）。判定が出ていなければ nullptr
+	const ColliderBase* GetActiveAttackCollider(void) const;
+
+	// 今有効な攻撃判定の基本ダメージ（武器の判定なら武器のダメージ、体の部位なら player_hit.csv の damage）
+	int GetAttackBaseDamage(void) const;
+
+	// 攻撃モーションの調整用の表示文字列（モーション名・経過フレーム・判定の有無）。攻撃中でなければ空
+	std::string GetMotionDebugText(void) const;
+
 	// 現在の攻撃モーション（コンボ段・ダッシュ攻撃・パリィ攻撃）に応じたダメージ倍率（player_attack.csv）
 	float GetAttackDamageRate(void) const;
 	// 武器の基本ダメージに、現在の攻撃モーションの倍率をかけた実際のダメージ量
@@ -143,6 +157,44 @@ protected:
 
 	// 装備中の武器に対応するアニメーション番号のずらし量
 	int animOffset_ = 0;
+
+	// 今のアニメーションの番号（ずらし量を含む）と、再生を始めてからの経過フレーム
+	// （AnimationController と同じく、1秒あたり「CSVの speed」フレームずつ進める）
+	int currentAnimId_ = -1;
+	float motionFrame_ = 0.0f;
+
+	// アニメーション番号ごとの再生速度（player_anim.csv の speed）
+	std::map<int, float> animSpeeds_;
+
+	// 今の攻撃モーションの名前（ATTACK_1、DASH_ATTACK、PARRY_ATTACK、KICK など）。攻撃中でなければ空
+	std::string GetCurrentMotionName(void) const;
+
+	// 攻撃判定が出ているフレームかを調べて、武器の判定・体の部位の判定を切り替える（毎フレーム）
+	void UpdateHitWindow(void);
+
+	// 体の部位（蹴りなど）の判定を、モデルのフレーム（ボーン）の位置へ合わせる
+	void UpdateBodyCollider(const PlayerHitData& hit, int windowIndex);
+
+	// モデルのフレーム（ボーン）を、番号またはフレーム名から探す（見つからなければ -1）
+	int ResolveModelFrame(const std::string& name);
+
+	// 蹴りの入力（Fキー）と、蹴りの更新
+	void UpdateKickInput(void);
+	void UpdateKick(void);
+
+	// 今のモーションの、判定が出ている区間（player_hit.csv）
+	std::string hitMotion_;
+	std::vector<PlayerHitData> hitWindows_;
+
+	// 体の部位の攻撃判定
+	std::unique_ptr<ColliderCapsule> bodyHitCollider_;
+	Transform bodyHitTransform_;
+	bool bodyAttackEnable_ = false;
+	int bodyBaseDamage_ = 0;
+	int bodyHitWindow_ = -1;
+
+	// フレーム名 -> フレーム番号の検索結果
+	std::map<std::string, int> frameCache_;
 
 	// 更新系
 	void UpdateProcess(void) override;

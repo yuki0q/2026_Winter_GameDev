@@ -401,17 +401,17 @@ void GameScene::Collision(void)
 
 void GameScene::CollisionWeaponToEnemy(void)
 {
-	auto rightWeapon = player_->weaponManager_->GetWeapon(WEAPON_SLOT::RIGHT_HAND);
+	// 今有効な攻撃判定（武器、または蹴りなどの体の部位）
+	// 判定が出ていない間は、ヒットの履歴を消して何もしない
+	const ColliderBase* attackCollider = player_->GetActiveAttackCollider();
 
-	if (!rightWeapon || !rightWeapon->IsAttackEnable())
+	if (!attackCollider)
 	{
 		prevHit_.clear();
 		return;
 	}
 
-	bool currentAttackEnable = rightWeapon->IsAttackEnable();
-
-	if (prevHit_.empty() && currentAttackEnable)
+	if (prevHit_.empty())
 	{
 		// 半径以内にいる最も近い敵を探す
 		auto nearestEnemy = GetNearestEnemy(NEAREST_ENEMY_RANGE);
@@ -422,7 +422,7 @@ void GameScene::CollisionWeaponToEnemy(void)
 	}
 
 	const ColliderCapsule* weaponCapsule =
-		dynamic_cast<const ColliderCapsule*>(rightWeapon->GetCollider());
+		dynamic_cast<const ColliderCapsule*>(attackCollider);
 
 	if (!weaponCapsule)
 	{
@@ -435,30 +435,37 @@ void GameScene::CollisionWeaponToEnemy(void)
 	for (auto& enemy : enemyManager_->GetEnemies())
 	{
 		if (!enemy || enemy->IsDead() || !enemy->IsActive())continue;
-		
-			// 敵のポインタをキーとして、今回の攻撃ですでにヒットしているかチェック
-			const void* enemyPtr = static_cast<const void*>(enemy.get());
 
-			// 敵のカプセルコライダを取得
-			const ColliderCapsule* enemyCapsule =
-				dynamic_cast<const ColliderCapsule*>(
-					enemy->GetOwnCollider(static_cast<int>(CharactorBase::COLLIDER_TYPE::CAPSULE)));
+		// 敵のポインタをキーとして、今回の攻撃ですでにヒットしているかチェック
+		const void* enemyPtr = static_cast<const void*>(enemy.get());
 
-			// 武器コライダと敵コライダが衝突しているか判定
-			if (!enemyCapsule || !weaponCapsule->IsHit(enemyCapsule)) continue;
+		// 敵のカプセルコライダを取得
+		const ColliderCapsule* enemyCapsule =
+			dynamic_cast<const ColliderCapsule*>(
+				enemy->GetOwnCollider(static_cast<int>(CharactorBase::COLLIDER_TYPE::CAPSULE)));
 
-			// 今フレームで当たっているリストに追加
-			currentHitEnemies.insert(enemyPtr);
+		// 武器コライダと敵コライダが衝突しているか判定
+		if (!enemyCapsule || !weaponCapsule->IsHit(enemyCapsule)) continue;
 
-			// 「前フレームのリストに入っていなかった」場合のみダメージを与える
-			if (prevHit_.find(enemyPtr) != prevHit_.end()) continue;
-			enemy->OnDamage(player_->CalcAttackDamage(rightWeapon->GetDamage())
-				, player_->GetTransform().pos);
-			player_->AddUltGage(player_->CalcAttackDamage(rightWeapon->GetDamage()));
-		
+		// 今フレームで当たっているリストに追加
+		currentHitEnemies.insert(enemyPtr);
+
+		// 「前フレームのリストに入っていなかった」場合のみダメージを与える
+		if (prevHit_.find(enemyPtr) != prevHit_.end()) continue;
+
+		// 武器の判定なら武器のダメージ、体の部位（蹴りなど）なら player_hit.csv のダメージ
+		const int damage = player_->CalcAttackDamage(player_->GetAttackBaseDamage());
+
+		enemy->OnDamage(damage, player_->GetTransform().pos);
+		player_->AddUltGage(damage);
+
 	}
 	// 次のフレームのために、今フレームの接触状態を「前フレームの履歴」として保存する
 	prevHit_ = currentHitEnemies;
+
+	
+	
+
 }
 
 void GameScene::CollisionEnemyToPlayer(void)

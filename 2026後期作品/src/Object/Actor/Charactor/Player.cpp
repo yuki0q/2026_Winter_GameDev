@@ -12,7 +12,11 @@
 #include "../Weapon/WeaponSword.h"
 #include "../Weapon/WeaponGreatSword.h"
 #include "../Weapon/WeaponShield.h"
+#include <Windows.h>
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <vector>
 #include <string>
@@ -62,6 +66,19 @@ namespace
 		if (name == "LEFT_HAND") return WEAPON_SLOT::LEFT_HAND;
 		if (name == "BACK")      return WEAPON_SLOT::BACK;
 		return WEAPON_SLOT::RIGHT_HAND;
+	}
+
+	// モデルのフレーム（ボーン）の一覧を、出力ウィンドウに表示する（デバッグ用）
+	// player_hit.csv の boneStart / boneEnd に、番号またはフレーム名を書く時の確認に使う
+	void DumpModelFrames(int modelId)
+	{
+		const int num = MV1GetFrameNum(modelId);
+		for (int i = 0; i < num; i++)
+		{
+			char text[256];
+			std::snprintf(text, sizeof(text), "[Player] frame %d: %s\n", i, MV1GetFrameName(modelId, i));
+			OutputDebugStringA(text);
+		}
 	}
 
 	// 武器モデルの複製を読み込む（モデルが登録されていなければ -1）
@@ -118,6 +135,12 @@ void Player::Draw(void)
 	CharactorBase::Draw();
 
 	weaponManager_->Draw();
+
+	// 体の部位（蹴りなど）の攻撃判定の表示（1キーのデバッグ表示）
+	if (isDebug_ && bodyAttackEnable_ && bodyHitCollider_)
+	{
+		bodyHitCollider_->Draw();
+	}
 
 	if (!isDebug_)return;
 	DrawDegug();
@@ -285,29 +308,11 @@ void Player::UpdateProcess(void)
 float Player::GetAttackDamageRate(void) const
 {
 	// 現在のモーション名（player_anim.csv の name と同じ名前で player_attack.csv を引く）
-	std::string motion;
+	const std::string motion = GetCurrentMotionName();
 
-	switch (currentState_)
+	// 攻撃中以外は等倍
+	if (motion.empty())
 	{
-	case STATE::ATTACK:
-		if (attackStep_ == 0)
-		{
-			// ダッシュ攻撃
-			motion = "DASH_ATTACK";
-		}
-		else
-		{
-			// コンボ段（ATTACK_1, ATTACK_2, ...）
-			motion = "ATTACK_" + std::to_string(attackStep_);
-		}
-		break;
-
-	case STATE::PARRYATTACK:
-		motion = "PARRY_ATTACK";
-		break;
-
-	default:
-		// 攻撃中以外は等倍
 		return 1.0f;
 	}
 
@@ -387,6 +392,257 @@ void Player::UpdateSlash(void)
 	const PlayerSlashParam slash = PlayerDataTable::GetSlashParam();
 	slashCooldown_ = slash.cooldown;
 }
+
+std::string Player::GetCurrentMotionName(void) const
+{
+	switch (currentState_)
+	{
+	case STATE::ATTACK:
+		// ダッシュ攻撃(0段) と、コンボ段(1～)
+		return attackStep_ == 0 ? std::string("DASH_ATTACK")
+			: "ATTACK_" + std::to_string(attackStep_);
+
+	case STATE::PARRYATTACK:
+		return "PARRY_ATTACK";
+
+	default:
+		// 攻撃中ではない
+		return "";
+	}
+}
+
+void Player::UpdateHitWindow(void)
+{
+	const std::string motion = GetCurrentMotionName();
+
+	// 攻撃中のモーションでなければ、体の部位の判定は出さない
+	// （武器の判定は、従来どおり各状態の更新が切り替える）
+	if (motion.empty())
+	{
+		bodyAttackEnable_ = false;
+		hitMotion_.clear();
+		return;
+	}
+
+	// モーションが変わったら、そのモーションの判定の区間（player_hit.csv）を取得し直す
+	if (motion != hitMotion_)
+	{
+		hitMotion_ = motion;
+		hitWindows_ = PlayerDataTable::GetHitWindows(param_.mainWeapon, motion);
+		bodyHitWindow_ = -1;
+	}
+
+	// 行が無いモーションは、従来どおり（攻撃中ずっと、状態の更新が決めた通りに判定が出る）
+	if (hitWindows_.empty())
+	{
+		bodyAttackEnable_ = false;
+		return;
+	}
+
+	// 今のフレームが、どの区間に入っているか（複数あれば最初に見つかったもの）
+	int active = -1;
+	for (int i = 0; i < static_cast<int>(hitWindows_.size()); i++)
+	{
+		const PlayerHitData& w = hitWindows_[i];
+		if (motionFrame_ >= w.startFrame && motionFrame_ < w.endFrame)
+		{
+			active = i;
+			break;
+		}
+	}
+
+	// 武器の判定は、区間の間だけ出す（区間の外では、状態の更新が出していても切る）
+	const bool isWeaponHit = (active >= 0 && !hitWindows_[active].isBone);
+	weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, isWeaponHit);
+
+	// 体の部位の判定は、区間の間だけ、ボーンの位置へ合わせて出す
+	if (active >= 0 && hitWindows_[active].isBone)
+	{
+		UpdateBodyCollider(hitWindows_[active], active);
+	}
+	else
+	{
+		bodyAttackEnable_ = false;
+	}
+
+}
+
+void Player::UpdateBodyCollider(const PlayerHitData& hit, int windowIndex)
+{
+
+	const int frameA = ResolveModelFrame(hit.boneStart);
+	const int frameB = hit.boneEnd.empty() ? frameA : ResolveModelFrame(hit.boneEnd);
+
+	// フレームが見つからない場合は、判定を出さない
+	if (frameA < 0 || frameB < 0)
+	{
+		bodyAttackEnable_ = false;
+		return;
+	}
+
+	// 区間が変わった時（または未作成）に、半径に合わせてコライダを作り直す
+	if (!bodyHitCollider_ || bodyHitWindow_ != windowIndex)
+	{
+		bodyHitTransform_.pos = AsoUtility::VECTOR_ZERO;
+		bodyHitTransform_.quaRot = Quaternion::Identity();
+		bodyHitTransform_.scl = AsoUtility::VECTOR_ONE;
+		bodyHitTransform_.Update();
+
+		bodyHitCollider_ = std::make_unique<ColliderCapsule>(
+			ColliderBase::TAG::WEAPON, &bodyHitTransform_,
+			AsoUtility::VECTOR_ZERO, AsoUtility::VECTOR_ZERO, hit.radius);
+
+		bodyHitWindow_ = windowIndex;
+	}
+
+	// ボーンの現在のワールド座標（アニメーションの更新後なので、今のポーズの位置）
+	VECTOR start = MV1GetFramePosition(transform_.modelId, frameA);
+	VECTOR end = MV1GetFramePosition(transform_.modelId, frameB);
+
+	// 片端だけの指定（球）の場合は、長さ0のカプセルにならないように少しだけずらす
+	if (frameA == frameB)
+	{
+		end.y -= 1.0f;
+	}
+
+	// Transform は原点に置いて、カプセルの両端をワールド座標で直接指定する
+	// （敵の攻撃用コライダと同じ方法）
+	bodyHitTransform_.pos = AsoUtility::VECTOR_ZERO;
+	bodyHitTransform_.quaRot = Quaternion::Identity();
+	bodyHitTransform_.scl = AsoUtility::VECTOR_ONE;
+	bodyHitTransform_.Update();
+
+	bodyHitCollider_->SetLocalPosTop(start);
+	bodyHitCollider_->SetLocalPosDown(end);
+
+	bodyAttackEnable_ = true;
+	bodyBaseDamage_ = hit.damage;
+
+}
+
+int Player::ResolveModelFrame(const std::string& name)
+{
+
+	if (name.empty())
+	{
+		return -1;
+	}
+
+	auto it = frameCache_.find(name);
+	if (it != frameCache_.end())
+	{
+		return it->second;
+	}
+
+	// 数字だけなら、フレーム番号として扱う。そうでなければ、フレーム名として探す
+	bool isNumber = true;
+	for (char c : name)
+	{
+		if (!std::isdigit(static_cast<unsigned char>(c)))
+		{
+			isNumber = false;
+			break;
+		}
+	}
+
+	int index = isNumber ? std::atoi(name.c_str()) : MV1SearchFrame(transform_.modelId, name.c_str());
+
+	// 存在しない番号・名前は、1回だけ出力ウィンドウに知らせる
+	if (index < 0 || index >= MV1GetFrameNum(transform_.modelId))
+	{
+		OutputDebugStringA(("[Player] player_hit.csv のフレームが見つかりません: " + name + "\n").c_str());
+		index = -1;
+	}
+
+	frameCache_[name] = index;
+	return index;
+
+}
+
+const ColliderBase* Player::GetActiveAttackCollider(void) const
+{
+	// 体の部位（蹴りなど）の判定が出ていれば、それを優先
+	if (bodyAttackEnable_ && bodyHitCollider_)
+	{
+		return bodyHitCollider_.get();
+	}
+
+	// 武器の判定
+	const auto& weapon = weaponManager_->GetWeapon(WEAPON_SLOT::RIGHT_HAND);
+	if (weapon && weapon->IsAttackEnable())
+	{
+		return weapon->GetCollider();
+	}
+
+	return nullptr;
+
+}
+
+int Player::GetAttackBaseDamage(void) const
+{
+	if (bodyAttackEnable_)
+	{
+		return bodyBaseDamage_;
+	}
+
+	const auto& weapon = weaponManager_->GetWeapon(WEAPON_SLOT::RIGHT_HAND);
+	return weapon ? weapon->GetDamage() : 0;
+
+}
+
+std::string Player::GetMotionDebugText(void) const
+{
+	const std::string motion = GetCurrentMotionName();
+	if (motion.empty())
+	{
+		return "";
+	}
+
+	char text[160];
+	std::snprintf(text, sizeof(text), "%s  frame: %.1f  hit: %s",
+		motion.c_str(), motionFrame_, GetActiveAttackCollider() ? "ON" : "off");
+	return text;
+
+}
+
+//void Player::UpdateKickInput(void)
+//{
+//
+//	// 蹴りのキー
+//	const int KICK_KEY = KEY_INPUT_F;
+//
+//	// 蹴りを出せるのは、待機・歩き・走りの間だけ
+//	if (currentState_ != STATE::IDLE &&
+//		currentState_ != STATE::WALK &&
+//		currentState_ != STATE::RUN)
+//	{
+//		return;
+//	}
+//
+//	auto const& ins = InputManager::GetInstance();
+//	if (!ins.IsTrgDown(KICK_KEY))
+//	{
+//		return;
+//	}
+//
+//	// 蹴りのアニメーション（player_anim.csv の KICK）が無い時は、出さない
+//	if (!PlayerDataTable::HasAnim(param_.mainWeapon, "KICK"))
+//	{
+//		return;
+//	}
+//
+//	ChangeState(STATE::KICK);
+//
+//}
+//
+//void Player::UpdateKick(void)
+//{
+//	// 蹴りのモーションが終わったら、待機へ戻る
+//	if (animController_->IsEnd())
+//	{
+//		ChangeState(STATE::IDLE);
+//	}
+//}
 
 void Player::UpdateComboTimer(void)
 {
@@ -1062,6 +1318,16 @@ void Player::UpdateProcessPost(void)
 {
 	if (isDead_) return;
 
+	// アニメーションの経過フレームを進める（AnimationController と同じ時間の進め方）
+	auto speedIt = animSpeeds_.find(currentAnimId_);
+	if (speedIt != animSpeeds_.end())
+	{
+		motionFrame_ += scnMng_.GetDeltaTime() * speedIt->second;
+	}
+
+	// 攻撃判定が出ているフレームかを調べて、武器・体の部位の判定を切り替える
+	UpdateHitWindow();
+
 	weaponManager_->Update();
 }
 
@@ -1193,6 +1459,9 @@ void Player::InitAnimation(void)
 
 			animController_->Add(static_cast<int>(it->second) + offset, anim.speed,
 				Application::PATH_MODEL + anim.path);
+
+			// 経過フレームを数えるために、再生速度を覚えておく
+			animSpeeds_[static_cast<int>(it->second) + offset] = anim.speed;
 		}
 	}
 
@@ -1203,11 +1472,15 @@ void Player::InitAnimation(void)
 
 void Player::PlayAnim(ANIM_TYPE type)
 {
+	currentAnimId_ = static_cast<int>(type) + animOffset_;
+	motionFrame_ = 0.0f;
 	animController_->Play(static_cast<int>(type) + animOffset_);
 }
 
 void Player::PlayAnim(ANIM_TYPE type, bool isLoop)
 {
+	currentAnimId_ = static_cast<int>(type) + animOffset_;
+	motionFrame_ = 0.0f;
 	animController_->Play(static_cast<int>(type) + animOffset_, isLoop);
 }
 

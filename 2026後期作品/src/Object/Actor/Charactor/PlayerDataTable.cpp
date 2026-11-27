@@ -35,6 +35,7 @@ void PlayerDataTable::Load(void)
 	weapons_.clear();
 	anims_.clear();
 	attackRates_.clear();
+	hits_.clear();
 
 	LoadParam();
 	LoadStyle();
@@ -42,6 +43,7 @@ void PlayerDataTable::Load(void)
 	LoadAnim();
 	LoadAttack();
 	LoadSlash();
+	LoadHit();
 
 	isLoaded_ = true;
 }
@@ -105,6 +107,34 @@ float PlayerDataTable::GetAttackRate(const std::string& weapon, const std::strin
 
 	return motionIt->second;
 
+}
+
+std::vector<PlayerHitData> PlayerDataTable::GetHitWindows(const std::string& weapon,
+	const std::string& motion)
+{
+	EnsureLoaded();
+
+	// 武器専用の行を優先し、無ければ COMMON の行を使う
+	auto it = hits_.find(weapon + "|" + motion);
+	if (it == hits_.end())
+	{
+		it = hits_.find(KEY_COMMON + "|" + motion);
+	}
+
+	return it != hits_.end() ? it->second : std::vector<PlayerHitData>();
+}
+
+bool PlayerDataTable::HasAnim(const std::string& weapon, const std::string& animName)
+{
+	for (const auto& anim : GetAnims(weapon))
+	{
+		if (anim.name == animName)
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 std::vector<PlayerAnimData> PlayerDataTable::GetAnims(const std::string& weapon)
@@ -324,7 +354,6 @@ void PlayerDataTable::LoadAnim(void)
 
 void PlayerDataTable::LoadAttack(void)
 {
-
 	// weapon,motion,rate
 	auto rows = CsvLoader::Load(PATH_CSV + "PlayerAttack.csv");
 	if (rows.empty())
@@ -346,7 +375,6 @@ void PlayerDataTable::LoadAttack(void)
 
 void PlayerDataTable::LoadSlash(void)
 {
-
 	// skill,damage,speed,range,width,radius,cooldown,spawnHeight,spawnOffset
 	const size_t COLUMN_NUM = 9;
 
@@ -376,5 +404,42 @@ void PlayerDataTable::LoadSlash(void)
 	s.spawnOffset = CsvLoader::ToFloat(r[8], s.spawnOffset);
 
 	slash_ = s;
+}
 
+void PlayerDataTable::LoadHit(void)
+{
+	// weapon,motion,startFrame,endFrame,source,boneStart,boneEnd,radius,damage
+	// （5列目の source までが必須。boneStart 以降は、BONE の時だけ使う）
+	const size_t COLUMN_NUM = 5;
+
+	// 行が無いのは普通（全モーションで従来どおり）なので、警告は出さない
+	auto rows = CsvLoader::Load(PATH_CSV + "playerHit.csv");
+
+	for (const auto& r : rows)
+	{
+		if (r.size() < COLUMN_NUM)
+		{
+			continue;
+		}
+
+		PlayerHitData h;
+		h.startFrame = CsvLoader::ToFloat(r[2], 0.0f);
+		h.endFrame = CsvLoader::ToFloat(r[3], 0.0f);
+
+		// source は大文字小文字を区別しない
+		std::string source = r[4];
+		for (auto& c : source)
+		{
+			if (c >= 'a' && c <= 'z') { c = static_cast<char>(c - 'a' + 'A'); }
+		}
+		h.isBone = (source == "BONE");
+
+		if (r.size() >= 6) { h.boneStart = r[5]; }
+		if (r.size() >= 7) { h.boneEnd = r[6]; }
+		if (r.size() >= 8) { h.radius = CsvLoader::ToFloat(r[7], h.radius); }
+		if (r.size() >= 9) { h.damage = CsvLoader::ToInt(r[8], h.damage); }
+
+		// 同じ武器・モーションに複数行あれば、複数回の判定（多段ヒット）になる
+		hits_[r[0] + "|" + r[1]].push_back(h);
+	}
 }
