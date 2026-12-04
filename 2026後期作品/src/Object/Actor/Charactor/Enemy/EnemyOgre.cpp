@@ -1,6 +1,7 @@
 #include "EnemyOgre.h"
 #include "../../../../Manager/ResourceManager.h"
 #include "../../../../Manager/SceneManager.h"
+#include "../../../../Manager/SoundManager.h"
 #include "../../../../Application.h"
 #include "../../../Collider//ColliderCapsule.h"
 #include "../../../Collider/ColliderLine.h"
@@ -56,6 +57,26 @@ int EnemyOgre::GetAttackDamage(void) const
 
     const auto& axe = weaponManager_->GetWeapon(WEAPON_SLOT::RIGHT_HAND);
     return axe ? axe->GetDamage() : EnemyBase::GetAttackDamage();
+}
+
+bool EnemyOgre::IsBattleActive(void) const
+{
+    if (IsDead() || !IsActive())
+    {
+        return false;
+    }
+
+    switch (currentState_)
+    {
+    case STATE::DISCOVERY:
+    case STATE::RUN:
+    case STATE::PREV_ATTACK:
+    case STATE::ATTACK:
+    case STATE::DAMAGE:
+        return true;
+    default:
+        return false;
+    }
 }
 
 void EnemyOgre::EquipAxe(void)
@@ -160,8 +181,14 @@ void EnemyOgre::InitPost(void)
     EffekseerEffect::GetInstance()->CreateInstance();
     EffekseerEffect::GetInstance()->Init();
 
-    hp_ = hpMax_ = param_.hp;
-    ChangeState(STATE::IDLE);
+    EnemyBase::InitPost();
+
+    auto* sound = SoundManager::GetInstance();
+    if (sound)
+    {
+        walkSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_OGRE_WALK);
+        runSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_OGRE_RUN);
+    }
 }
 
 void EnemyOgre::ChangeState(STATE state)

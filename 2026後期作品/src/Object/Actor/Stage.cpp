@@ -2,12 +2,14 @@
 #include "../../Manager/ResourceManager.h"
 #include "../../Manager/Resource.h"
 #include "../../Manager/SceneManager.h"
+#include "../../Manager/InputManager.h"
 #include "../Collider/ColliderModel.h"
 #include "Stage.h"
 
 Stage::Stage(void)
 	:
-	ActorBase()
+	ActorBase(),
+	isDebug_(false)
 {
 }
 
@@ -17,11 +19,28 @@ Stage::~Stage(void)
 
 void Stage::Update(void)
 {
+	UpdateDebug();
+}
+
+void Stage::UpdateDebug(void)
+{
+	auto const& ins = InputManager::GetInstance();
+	int debugkey = ins.IsTrgDown(KEY_INPUT_1);
+	if (debugkey && !isDebug_)
+	{
+		isDebug_ = true;
+	}
+	else if (debugkey && isDebug_)
+	{
+		isDebug_ = false;
+	}
 }
 
 void Stage::Draw(void)
 {
 	ActorBase::Draw();
+
+	if (!isDebug_)return;
 	DrawDebug();
 }
 

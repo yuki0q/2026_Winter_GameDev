@@ -48,8 +48,19 @@ public:
 	int GetSeVolume(int volume) const { return seVolume_; }
 	int GetMasterVolume(int volume) const { return masterVolume_; }
 
+	void PlayLoopSE(SoundID id);	// ループSEを再生（再生中なら維持）
+	void StopLoopSE(SoundID id);	// 指定したループSEを停止
+	bool IsPlayingSE(SoundID id) const;	// 再生中か確認
+
+	// 個別ループSE用（DuplicateSoundMem で複製したハンドルを返す。失敗時は -1）
+	int CreateLoopSEHandle(SoundID id);
+	void PlayLoopSEHandle(int handle, float volumeScale = 1.0f);
+	void StopLoopSEHandle(int handle);
+	void DeleteSEHandle(int& handle);
+
 private:
 	std::unordered_map<SoundID, int> handles_;	// ハンドル管理用
+	std::vector<int> duplicatedHandles_;		// 複製ハンドル管理用（一括解放用）
 
 	// 現在再生されているBGM
 	SoundID currentBgm_;

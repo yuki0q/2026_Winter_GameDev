@@ -7,6 +7,7 @@
 #include "ItemBag.h"
 
 class Player;
+class ResourceManager;
 
 class ItemManager
 {
@@ -56,6 +57,9 @@ public:
     // ItemGold(COIN)を取得したか
     bool IsGoldCollected(void) const { return isGoldCollected_; }
 
+    // アイテム入手メッセージの描画
+    void DrawPickupMessages(void) const;
+
 private:
 
     std::vector<std::shared_ptr<ItemBase>> items_;
@@ -84,12 +88,26 @@ private:
     std::string bagMessage_;
     float bagMessageTimer_ = 0.0f;
 
-    // 今装備している武器の表示名（バッグ画面に出す）
+    // 今装備している武器の表示名
     std::string equippedWeaponLabel_;
     void RefreshEquippedLabel(const std::shared_ptr<Player>& player);
 
-    // ItemGold を取得したか（取得済みアイテムはリストから消えるため別に保持）
+    struct PickupMessage
+    {
+        std::string text;
+        float timer;
+    };
+    std::vector<PickupMessage> pickupMessages_;
+
+    void AddPickupMessage(const std::string& itemName);
+
+    // ItemGold を取得したか
     bool isGoldCollected_ = false;
+
+    // リソース管理
+    ResourceManager& resMng_;
+
+    int fontHandle_;
 
     // スティック
     bool isStickUpOld;

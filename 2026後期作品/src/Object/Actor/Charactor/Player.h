@@ -166,6 +166,22 @@ protected:
 	// アニメーション番号ごとの再生速度（player_anim.csv の speed）
 	std::map<int, float> animSpeeds_;
 
+	// ルートモーション：アニメーションでルートボーン（ヒップなど）が移動した分だけ、キャラクターの座標も移動させる
+	// アニメーション番号ごとの設定（0: なし  1: 水平方向(XZ)だけ  2: 上下も含めて(XYZ)）
+	std::map<int, int> animRootMotion_;
+
+	// PlayAnim を呼ぶたびに増える番号（アニメーションの再生開始を検出する）と、
+	// ルートモーションの基準を取った時の番号
+	int animPlaySerial_ = 0;
+	int rootMotionSerial_ = -1;
+
+	// ルートボーンの、再生開始時の位置と、前フレームの位置（どちらもモデル空間）
+	VECTOR rootRef_ = { 0.0f, 0.0f, 0.0f };
+	VECTOR rootPrev_ = { 0.0f, 0.0f, 0.0f };
+
+	// ルートモーションの反映（アニメーションの更新後に、毎フレーム呼ぶ）
+	void UpdateRootMotion(void);
+
 	// 今の攻撃モーションの名前（ATTACK_1、DASH_ATTACK、PARRY_ATTACK、KICK など）。攻撃中でなければ空
 	std::string GetCurrentMotionName(void) const;
 
@@ -177,10 +193,6 @@ protected:
 
 	// モデルのフレーム（ボーン）を、番号またはフレーム名から探す（見つからなければ -1）
 	int ResolveModelFrame(const std::string& name);
-
-	// 蹴りの入力（Fキー）と、蹴りの更新
-	void UpdateKickInput(void);
-	void UpdateKick(void);
 
 	// 今のモーションの、判定が出ている区間（player_hit.csv）
 	std::string hitMotion_;
@@ -195,6 +207,8 @@ protected:
 
 	// フレーム名 -> フレーム番号の検索結果
 	std::map<std::string, int> frameCache_;
+
+	void UpdateMoveSE(bool isWalk, bool isRun, float volumeScale = 1.0f);
 
 	// 更新系
 	void UpdateProcess(void) override;
@@ -283,6 +297,9 @@ protected:
 	int mainHandle_;
 	int subHandle_;
 	
+	int walkSeHandle_ = -1;
+	int runSeHandle_ = -1;
+
 	bool isParry_; 
 	// 警告フラグ
 	bool isWarning_;

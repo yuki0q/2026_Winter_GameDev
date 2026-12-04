@@ -8,8 +8,24 @@
 #include "../Application.h"
 #include "TitleScene.h"
 
-constexpr int margin_size = 50;	// 端からのサイズ
-constexpr int expand_interval = 30;	// 30フレーム
+namespace
+{
+	const int margin_size = 50;	// 端からのサイズ
+	const int expand_interval = 30;	// 30フレーム
+
+	// デフォルトの選択位置
+	const int SELECT_TOP_MAX = 320;
+	const int SELECT_DOWN_MAX = 480;
+
+	// ボタンの移動量
+	const int SELECT_MOVE = 80;
+	const int COUNT_MAX = 2;
+
+	const float IMG_BUTTON_SIZE = 0.4f;
+	const int centerX = Application::SCREEN_SIZE_X / 2;
+	const int selectedBright = 130;
+	const int BrightColor = 255;
+}
 
 PauseScene::PauseScene(void)
 	:
@@ -24,7 +40,14 @@ PauseScene::PauseScene(void)
 	gameEnd_(0),
 	selectNow_(0),
 	isStickUpOld(false),
-	isStickDownOld(false)
+	isStickDownOld(false),
+	introWindow_(false),
+	buttonReturnGame_(),
+	buttonConfig_(),
+	buttonReturnTitle_(),
+	imgConfigPad_(),
+	imgConfigKey_(),
+	fontHandle_()
 {
 }
 
@@ -37,8 +60,15 @@ void PauseScene::Init(void)
 	isStickUpOld = false;
 	isStickDownOld = false;
 
-	select_ = DEFAULT_SELECT;
+	select_ = SELECT_TOP_MAX;
 	count_ = 0;
+
+	fontHandle_ = resMng_.Load(ResourceManager::SRC::FONT_LIGHT_NOVEL_POP).handleId_;
+	buttonReturnGame_ = resMng_.Load(ResourceManager::SRC::IMG_RE_GAME_BUTTON).handleId_;
+	buttonConfig_ = resMng_.Load(ResourceManager::SRC::IMG_KEYCON_BUTTON).handleId_;
+	buttonReturnTitle_ = resMng_.Load(ResourceManager::SRC::IMG_RE_TITLE_BUTTON).handleId_;
+	imgConfigPad_ = resMng_.Load(ResourceManager::SRC::IMG_KEY_CONFIG_PAD).handleId_;
+	imgConfigKey_ = resMng_.Load(ResourceManager::SRC::IMG_KEY_CONFIG_KEYBORD).handleId_;
 }
 
 void PauseScene::Update(void)
@@ -72,44 +102,67 @@ void PauseScene::Update(void)
 	bool isStickUpNow = (inputDir.z > 0.5f);
 	bool isStickDownNow = (inputDir.z < -0.5f);
 
-	if (ins.IsTrgDown(KEY_INPUT_S)|| (isStickDownNow && !isStickDownOld)) {
-		select_ += SELECT_MOVE;
-		SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL);
-	}
-	else if (select_ > 560) {
-		select_ = 200;
+	if (ins.IsTrgDown(KEY_INPUT_DOWN) ||
+		ins.IsTrgDown(KEY_INPUT_S) || (isStickDownNow && !isStickDownOld))
+	{
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL_MOVE);
+		if (select_ < SELECT_DOWN_MAX)
+		{
+			select_ += SELECT_MOVE;
+			count_++;
+		}
+		else
+		{
+			select_ = SELECT_TOP_MAX;
+			count_ = 0;
+		}
 	}
 
-	if (ins.IsTrgDown(KEY_INPUT_W) || (isStickUpNow && !isStickUpOld)) {
-		select_ -= SELECT_MOVE;
-		SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL);
-	}
-	else if (select_ < 200) {
-		select_ = 560;
+	if (ins.IsTrgDown(KEY_INPUT_UP) ||
+		ins.IsTrgDown(KEY_INPUT_W) || (isStickUpNow && !isStickUpOld))
+	{
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL_MOVE);
+
+		if (select_ > SELECT_TOP_MAX)
+		{
+			select_ -= SELECT_MOVE;
+			count_--;
+		}
+		else
+		{
+			select_ = SELECT_DOWN_MAX;
+			count_ = COUNT_MAX;
+		}
 	}
 
 	isStickUpOld = isStickUpNow;
 	isStickDownOld = isStickDownNow;
 
-	count_ = select_ / SELECT_MOVE;
-
-	if (IsScene)
+	if (IsScene && !introWindow_)
 	{
 		switch (count_) {
-		case 1:
-			SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON);
+		case 0:
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON_PUSH);
 			sceMng_.ChangeScene(SceneManager::SCENE_ID::GAME);
 			break;
-		case 2:
-			SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON);
-			sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);
+		case 1:
+			/*SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON);
+			sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);*/
+			introWindow_ = true;
 			break;
-		case 3:
-			
-		case 4:
-			Application::GetInstance().Shutdown();
+		case 2:
+			SoundManager::GetInstance()->StopBGM();
+		SoundManager::GetInstance()->DeleteSceneSound(LoadScene::GAME);
+		sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);
 			break;
 		}
+	}
+	else if ((ins.IsTrgDown(KEY_INPUT_SPACE) || ins.IsTrgDown(KEY_INPUT_ESCAPE) ||
+		ins.IsPadBtnTrgDown(InputManager::JOYPAD_NO::PAD1, InputManager::JOYPAD_BTN::DOWN))
+		&& introWindow_)
+	{
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
+		introWindow_ = false;
 	}
 }
 
@@ -121,30 +174,57 @@ void PauseScene::Draw(void)
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
 	// 「PAUSE」などの文字やUIを描画
-	DrawString(600, 60, "ポーズ中", GetColor(255, 255, 255));
+	DrawStringToHandle(600, 60, "ポーズ中", GetColor(255, 255, 255), fontHandle_);
 
-	DrawString(600, 560, "Enterキーでタイトルへ", GetColor(255, 255, 255));
-	//DrawString(520, 380, "ESCAPEでゲームに戻る", GetColor(255, 255, 255));
-	// ボタンの描画
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 200, 0.75f, 0.0f, button_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 320, 0.75f, 0.0f, button_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 440, 0.75f, 0.0f, button_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 560, 0.75f, 0.0f, button_, true);
+	if (count_ == 0) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
+	DrawRotaGraph(centerX, SELECT_TOP_MAX, IMG_BUTTON_SIZE, 0.0f, buttonReturnGame_, true);
+	SetDrawBright(BrightColor, BrightColor, BrightColor);
 
-	// 文字の描画
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 200, 0.75f, 0.0f, returnGame_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 320, 0.75f, 0.0f, returnTitle_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 440, 0.75f, 0.0f, returnSelect_, true);
-	DrawRotaGraph(Application::SCREEN_SIZE_X / 2, 560, 0.75f, 0.0f, gameEnd_, true);
+	if (count_ == 1) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
+	DrawRotaGraph(centerX, SELECT_TOP_MAX + SELECT_MOVE, IMG_BUTTON_SIZE, 0.0f, buttonConfig_, true);
+	SetDrawBright(BrightColor, BrightColor, BrightColor);
 
-	// 選択中のボタン用枠
-	if ((select_ >= 200) && (select_ <= 560)) {
-		DrawRotaGraph(Application::SCREEN_SIZE_X / 2, select_, 1.0f, 0.0f, selectNow_, true);
-	}
+	if (count_ == 2) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
+	DrawRotaGraph(centerX, SELECT_DOWN_MAX, IMG_BUTTON_SIZE, 0.0f, buttonReturnTitle_, true);
+	SetDrawBright(BrightColor, BrightColor, BrightColor);
 }
 
 void PauseScene::Release(void)
 {
+	if (fontHandle_)
+	{
+		DeleteGraph(fontHandle_);
+		fontHandle_ = -1;
+	}
+
+	if (buttonReturnGame_)
+	{
+		DeleteGraph(buttonReturnGame_);
+		buttonReturnGame_ = -1;
+	}
+
+	if (buttonConfig_)
+	{
+		DeleteGraph(buttonConfig_);
+		buttonConfig_ = -1;
+	}
+
+	if (buttonReturnTitle_)
+	{
+		DeleteGraph(buttonReturnTitle_);
+		buttonReturnTitle_ = -1;
+	}
+	if (imgConfigPad_)
+	{
+		DeleteGraph(imgConfigPad_);
+		imgConfigPad_ = -1;
+	}
+	if (imgConfigKey_)
+	{
+		DeleteGraph(imgConfigKey_);
+		imgConfigKey_ = -1;
+	}
+
 	DeleteGraph(button_);
 	DeleteGraph(pushedButton_);
 	DeleteGraph(returnGame_);

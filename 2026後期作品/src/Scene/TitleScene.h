@@ -58,12 +58,9 @@ private:
 	int imgTitle_;
 	int imgPushSpace_;
 	int imgTitleLogo_;
-
-	// デフォルトの選択位置
-	static constexpr int DEFAULT_SELECT = 480;
-
-	// ボタンの移動量
-	static constexpr int SELECT_MOVE = 100;
+	int imgStartButton_;
+	int imgSettingButton_;
+	int imgExitButton_;
 
 	// 選択枠の移動
 	int select_;

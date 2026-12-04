@@ -1,6 +1,7 @@
 #include <cmath>
 #include "../../../Manager/SceneManager.h"
 #include "../../../Utility/AsoUtility.h"
+#include "../../../Effect/EffekseerEffect.h"
 #include "SlashProjectile.h"
 
 SlashProjectile::SlashProjectile(const VECTOR& pos, const VECTOR& dir, const PlayerSlashParam& param)
@@ -9,7 +10,8 @@ SlashProjectile::SlashProjectile(const VECTOR& pos, const VECTOR& dir, const Pla
 	dir_(dir),
 	lateral_(),
 	traveled_(0.0f),
-	isDead_(false)
+	isDead_(false),
+	effectHandle_()
 {
 
 	// 進行方向は水平に正規化（方向が決まらなければ +Z）
@@ -36,10 +38,19 @@ SlashProjectile::SlashProjectile(const VECTOR& pos, const VECTOR& dir, const Pla
 	collider_ = std::make_unique<ColliderCapsule>(
 		ColliderBase::TAG::WEAPON, &transform_, localTop, localDown, param_.radius);
 
+	float yaw = atan2f(dir_.x, dir_.z);
+	VECTOR effScl = VGet(param_.width * 0.5f, param_.width * 0.5f, param_.width * 0.5f);
+	VECTOR effRot = VGet(0.0f, yaw, 0.0f);
+
+	if (auto* eff = EffekseerEffect::GetInstance())
+	{
+		effectHandle_ = eff->UltSlashEffect(transform_.pos, effScl, effRot);
+	}
 }
 
 SlashProjectile::~SlashProjectile(void)
 {
+	StopEffect();
 }
 
 void SlashProjectile::Update(void)
@@ -54,6 +65,19 @@ void SlashProjectile::Update(void)
 
 	// コライダが参照する Transform を更新
 	transform_.Update();
+
+	// 再生中エフェクトを現在座標へ追従
+	if (effectHandle_ != -1)
+	{
+		if (IsEffekseer3DEffectPlaying(effectHandle_) == 0)
+		{
+			SetPosPlayingEffekseer3DEffect(effectHandle_, transform_.pos.x, transform_.pos.y, transform_.pos.z);
+		}
+		else
+		{
+			effectHandle_ = -1;
+		}
+	}
 
 	// 飛距離に達したら消える
 	if (traveled_ >= param_.range)
@@ -84,9 +108,9 @@ void SlashProjectile::Draw(void)
 	SetDrawBlendMode(DX_BLENDMODE_ADD, alpha);
 
 	// 上下に少しずらした3枚を重ねて、厚みを出す
-	DrawCrescent(-LAYER_GAP, alpha);
+	/*DrawCrescent(-LAYER_GAP, alpha);
 	DrawCrescent(0.0f, alpha);
-	DrawCrescent(LAYER_GAP, alpha);
+	DrawCrescent(LAYER_GAP, alpha);*/
 
 	// 元の描画設定へ戻す
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
@@ -99,6 +123,15 @@ void SlashProjectile::DrawDebug(void)
 {
 	if (isDead_ || !collider_) return;
 	collider_->Draw();
+}
+
+void SlashProjectile::StopEffect(void)
+{
+	if (effectHandle_ != -1)
+	{
+		StopEffekseer3DEffect(effectHandle_);
+		effectHandle_ = -1;
+	}
 }
 
 void SlashProjectile::DrawCrescent(float offsetY, int alpha) const

@@ -12,7 +12,11 @@ Resource::Resource(void)
 	sizeX_(-1),
 	sizeY_(-1),
 	handleId_(-1),
-	handleIds_(nullptr)
+	handleIds_(nullptr),
+	fontSize_(),
+	fontThickness_(),
+	fontType_(),
+	isFontRegistered_()
 {
 }
 
@@ -25,7 +29,11 @@ Resource::Resource(TYPE type, const std::string& path)
 	sizeX_(-1),
 	sizeY_(-1),
 	handleId_(-1),
-	handleIds_(nullptr)
+	handleIds_(nullptr),
+	fontSize_(),
+	fontThickness_(),
+	fontType_(),
+	isFontRegistered_()
 {
 }
 
@@ -38,7 +46,11 @@ Resource::Resource(TYPE type, const std::string& path, int numX, int numY, int s
 	sizeX_(sizeX),
 	sizeY_(sizeY),
 	handleId_(-1),
-	handleIds_(nullptr)
+	handleIds_(nullptr),
+	fontSize_(),
+	fontThickness_(),
+	fontType_(),
+	isFontRegistered_()
 {
 }
 
@@ -123,53 +135,69 @@ void Resource::Release(void)
 	switch (type_)
 	{
 	case Resource::TYPE::IMG:
-		DeleteGraph(handleId_);
+		if (handleId_ != -1)
+		{
+			DeleteGraph(handleId_);
+			handleId_ = -1;
+		}
 		break;
 
 	case Resource::TYPE::IMGS:
-	{
-		int num = numX_ * numY_;
-		for (int i = 0; i < num; i++)
+		if (handleIds_ != nullptr)
 		{
-			DeleteGraph(handleIds_[i]);
+			int num = (numX_ > 0 && numY_ > 0) ? (numX_ * numY_) : 0;
+			for (int i = 0; i < num; i++)
+			{
+				if (handleIds_[i] != -1)
+				{
+					DeleteGraph(handleIds_[i]);
+				}
+			}
+			delete[] handleIds_;
+			handleIds_ = nullptr;
 		}
-		delete[] handleIds_;
-	}
-	break;
+		break;
 
 	case Resource::TYPE::MODEL:
-	{
-		MV1DeleteModel(handleId_);
-		auto ids = duplicateModelIds_;
-		for (auto id : ids)
+		if (handleId_ != -1)
 		{
-			MV1DeleteModel(id);
+			MV1DeleteModel(handleId_);
+			handleId_ = -1;
 		}
-	}
-	break;
+		for (auto id : duplicateModelIds_)
+		{
+			if (id != -1)
+			{
+				MV1DeleteModel(id);
+			}
+		}
+		duplicateModelIds_.clear();
+		break;
 
 	case Resource::TYPE::EFFEKSEER:
-
-		DeleteEffekseerEffect(handleId_);
+		if (handleId_ != -1)
+		{
+			DeleteEffekseerEffect(handleId_);
+			handleId_ = -1;
+		}
 		break;
 
 	case Resource::TYPE::FONT:
-		// フォントハンドルの削除
 		if (handleId_ != -1)
 		{
 			DeleteFontToHandle(handleId_);
 			handleId_ = -1;
 		}
-
-		// フォントの登録を解除
 		if (isFontRegistered_)
 		{
 			RemoveFontResourceExA(path_.c_str(), FR_PRIVATE, NULL);
 			isFontRegistered_ = false;
 		}
 		break;
-	}
 
+	default:
+		break;
+	}
 }
 
 void Resource::CopyHandle(int* imgs) const

@@ -34,4 +34,17 @@ public:
 
 private:
 
+	int imgGameOver_;
+	int imgGameOverLogo_;
+	int imgReTitleButton_;
+	int imgRetryButton_;
+	int imgExitButton_;
+
+	// ‘I‘ð˜g‚ÌˆÚ“®
+	int select_;
+	int count_;
+
+	bool isStickUpOld;
+	bool isStickDownOld;
+
 };

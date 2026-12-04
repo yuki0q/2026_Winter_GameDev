@@ -5,6 +5,7 @@
 #include <cstring>
 #include "../../../Manager/InputManager.h"
 #include "../../../Manager/SceneManager.h"
+#include "../../../Manager/ResourceManager.h"
 #include "../Charactor/Player.h"
 #include "../../Collider/ColliderCapsule.h"
 #include "ItemHpPotion.h"
@@ -37,9 +38,23 @@ namespace
 
     // バッグ画面のメッセージを出しておく時間（秒）
     const float BAG_MESSAGE_TIME = 2.0f;
+
+    // 入手メッセージの表示時間（秒）と最大表示件数
+    const float PICKUP_MESSAGE_TIME = 2.5f;
+    const size_t PICKUP_MESSAGE_MAX = 4;
+    const int PICKUP_MSG_PADDING_X = 14;
+    const int PICKUP_MSG_PADDING_Y = 6;
+    const int PICKUP_MSG_MARGIN_RIGHT = 24;
+    const int PICKUP_MSG_MARGIN_BOTTOM = 24;
+    const int PICKUP_MSG_GAP_Y = 8;
 }
 
 ItemManager::ItemManager(void) 
+    :
+    fontHandle_(),
+    resMng_(ResourceManager::GetInstance()),
+    isStickDownOld(),
+    isStickUpOld()
 {
 }
 
@@ -49,6 +64,7 @@ ItemManager::~ItemManager(void)
 
 void ItemManager::Init(void) 
 {
+    fontHandle_ = resMng_.Load(ResourceManager::SRC::FONT_LIGHT_NOVEL_POP).handleId_;
 }
 
 void ItemManager::Update(void)
@@ -60,6 +76,18 @@ void ItemManager::Update(void)
             item->Update();
         }
     }
+
+    // 入手メッセージの表示タイマー更新
+    const float dt = SceneManager::GetInstance().GetDeltaTime();
+    for (auto& msg : pickupMessages_)
+    {
+        msg.timer -= dt;
+    }
+    pickupMessages_.erase(
+        std::remove_if(pickupMessages_.begin(), pickupMessages_.end(),
+            [](const PickupMessage& msg) { return msg.timer <= 0.0f; }),
+        pickupMessages_.end()
+    );
 }
 
 void ItemManager::Draw(void)
@@ -81,9 +109,22 @@ void ItemManager::Release(void)
     }
     items_.clear();
     pickableItem_ = nullptr;
+    pickupMessages_.clear();
     bag_.Clear();
     isBagOpen_ = false;
     bagCursor_ = 0;
+}
+
+void ItemManager::AddPickupMessage(const std::string& itemName)
+{
+    const std::string name = itemName.empty() ? "アイテム" : itemName;
+    pickupMessages_.push_back({ name + "を入手した", PICKUP_MESSAGE_TIME });
+
+    // 上限を超えたら古いものから消す
+    if (pickupMessages_.size() > PICKUP_MESSAGE_MAX)
+    {
+        pickupMessages_.erase(pickupMessages_.begin());
+    }
 }
 
 std::shared_ptr<ItemBase> ItemManager::CreateItem(ItemBase::TYPE type,
@@ -226,6 +267,9 @@ void ItemManager::CheckCollection(std::shared_ptr<Player> player)
         }
     }
 
+    // 画面右下に「○○を入手した」通知を追加
+    AddPickupMessage(pickableItem_->GetParam().name);
+
     // ワールド上のアイテムは取得済みにして消す
     pickableItem_->SetCollected(true);
     pickableItem_ = nullptr;
@@ -242,6 +286,52 @@ void ItemManager::CheckCollection(std::shared_ptr<Player> player)
             }),
         items_.end()
     );
+}
+
+void ItemManager::DrawPickupMessages(void) const
+{
+    if (pickupMessages_.empty()) return;
+
+    int screenW = 0, screenH = 0;
+    GetDrawScreenSize(&screenW, &screenH);
+
+    const int fontSize = GetFontSizeToHandle(fontHandle_);
+    const int boxH = fontSize + PICKUP_MSG_PADDING_Y * 2;
+
+    // 最新のメッセージが一番下（右下基準）になるよう下から上へ並べて描画
+    int currentBottomY = screenH - PICKUP_MSG_MARGIN_BOTTOM;
+
+    for (auto it = pickupMessages_.rbegin(); it != pickupMessages_.rend(); ++it)
+    {
+        const std::string& text = it->text;
+        const int textW = GetDrawStringWidthToHandle(
+            text.c_str(), static_cast<int>(text.size()), fontHandle_);
+
+        const int boxW = textW + PICKUP_MSG_PADDING_X * 2;
+        const int boxRight = screenW - PICKUP_MSG_MARGIN_RIGHT;
+        const int boxLeft = boxRight - boxW;
+        const int boxTop = currentBottomY - boxH;
+
+        // 消える直前（残り0.5秒）はフェードアウトさせる
+        float alphaRate = (it->timer < 0.5f) ? (it->timer / 0.5f) : 1.0f;
+        alphaRate = std::clamp(alphaRate, 0.0f, 1.0f);
+
+        SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(180 * alphaRate));
+        DrawBox(boxLeft, boxTop, boxRight, currentBottomY, GetColor(15, 18, 28), TRUE);
+
+        SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * alphaRate));
+        DrawBox(boxLeft, boxTop, boxRight, currentBottomY, GetColor(220, 200, 120), FALSE);
+        DrawStringToHandle(
+            boxLeft + PICKUP_MSG_PADDING_X,
+            boxTop + PICKUP_MSG_PADDING_Y,
+            text.c_str(),
+            GetColor(255, 255, 255),
+            fontHandle_);
+
+        SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+
+        currentBottomY = boxTop - PICKUP_MSG_GAP_Y;
+    }
 }
 
 void ItemManager::DrawPickupPrompt(void) const
@@ -275,7 +365,7 @@ void ItemManager::DrawPickupPrompt(void) const
             GetColor(0, 0, 0), TRUE);
         SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
-        DrawString(x, y, text, isFull ? GetColor(255, 120, 120) : GetColor(255, 255, 255));
+        DrawStringToHandle(x, y, text, isFull ? GetColor(255, 120, 120) : GetColor(255, 255, 255), fontHandle_);
     }
     else
     {
@@ -294,7 +384,8 @@ void ItemManager::DrawPickupPrompt(void) const
             GetColor(0, 0, 0), TRUE);
         SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
-        DrawString(x, y, text, isFull ? GetColor(255, 120, 120) : GetColor(255, 255, 255));
+        DrawStringToHandle(x, y, text, isFull ? GetColor(255, 120, 120) : GetColor(255, 255, 255), fontHandle_);
+        //DrawString(x, y, text, isFull ? GetColor(255, 120, 120) : GetColor(255, 255, 255));
     }
 }
 
@@ -525,15 +616,15 @@ void ItemManager::DrawBag(void) const
 
         SetFontSize(BAG_TEXT_FONT_SIZE);
         int equipW = GetDrawStringWidth(equipText, static_cast<int>(std::strlen(equipText)));
-        DrawString(px + BAG_PANEL_W - BAG_ROW_MARGIN - equipW, py + 22, equipText,
-            GetColor(255, 220, 80));
+        DrawStringToHandle(px + BAG_PANEL_W - BAG_ROW_MARGIN - equipW, py + 22, equipText,
+            GetColor(255, 220, 80), fontHandle_);
     }
 
     // 一時メッセージ（装備した・装備できない など）
     if (!bagMessage_.empty())
     {
         SetFontSize(BAG_HINT_FONT_SIZE);
-        DrawString(px + BAG_ROW_MARGIN, py + 48, bagMessage_.c_str(), GetColor(255, 200, 120));
+        DrawStringToHandle(px + BAG_ROW_MARGIN, py + 48, bagMessage_.c_str(), GetColor(255, 200, 120),fontHandle_);
     }
 
     // アイテム一覧
@@ -543,8 +634,8 @@ void ItemManager::DrawBag(void) const
 
     if (slots.empty())
     {
-        DrawString(px + BAG_ROW_MARGIN, listTop + 8, "アイテムを持っていません",
-            GetColor(180, 180, 180));
+        DrawStringToHandle(px + BAG_ROW_MARGIN, listTop + 8, "アイテムを持っていません",
+            GetColor(180, 180, 180),fontHandle_);
     }
 
     for (int i = 0; i < static_cast<int>(slots.size()); i++)
@@ -560,14 +651,14 @@ void ItemManager::DrawBag(void) const
             DrawBox(px + 8, rowY, px + BAG_PANEL_W - 8, rowY + BAG_ROW_H - 2,
                 GetColor(255, 220, 80), TRUE);
             SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-            DrawString(px + 12, textY, ">", GetColor(255, 220, 80));
+            DrawStringToHandle(px + 12, textY, ">", GetColor(255, 220, 80),fontHandle_);
         }
 
         unsigned int color = isSelected ? GetColor(255, 255, 255) : GetColor(200, 200, 200);
 
         // 名前
         const ItemParam info = ItemDataTable::GetParam(ItemBase::TypeToName(slots[i].type));
-        DrawString(px + BAG_ROW_MARGIN + 12, textY, info.name.c_str(), color);
+        DrawStringToHandle(px + BAG_ROW_MARGIN + 12, textY, info.name.c_str(), color,fontHandle_);
 
         // 個数（右寄せ）
         char countText[16];
@@ -580,7 +671,7 @@ void ItemManager::DrawBag(void) const
             std::snprintf(countText, sizeof(countText), "[装備]");
         }
         int countW = GetDrawStringWidth(countText, static_cast<int>(std::strlen(countText)));
-        DrawString(px + BAG_PANEL_W - BAG_ROW_MARGIN - countW, textY, countText, color);
+        DrawStringToHandle(px + BAG_PANEL_W - BAG_ROW_MARGIN - countW, textY, countText, color,fontHandle_);
     }
 
     // 選択中のアイテムの説明
@@ -590,8 +681,8 @@ void ItemManager::DrawBag(void) const
         DrawLine(px + 8, descY - 8, px + BAG_PANEL_W - 8, descY - 8, GetColor(120, 120, 140));
         const ItemParam info = ItemDataTable::GetParam(
             ItemBase::TypeToName(slots[bagCursor_].type));
-        DrawString(px + BAG_ROW_MARGIN, descY, info.description.c_str(),
-            GetColor(220, 220, 220));
+        DrawStringToHandle(px + BAG_ROW_MARGIN, descY, info.description.c_str(),
+            GetColor(220, 220, 220),fontHandle_);
     }
 
     // 操作説明
@@ -599,13 +690,13 @@ void ItemManager::DrawBag(void) const
 
     if (GetJoypadNum() == 0)
     {
-        DrawString(px + BAG_ROW_MARGIN, py + BAG_PANEL_H - 34,
-            "W/S:選択   F/Space:使う   B/ESC:閉じる", GetColor(160, 160, 180));
+        DrawStringToHandle(px + BAG_ROW_MARGIN, py + BAG_PANEL_H - 34,
+            "W/S:選択   F/Space:使う   B/ESC:閉じる", GetColor(160, 160, 180),fontHandle_);
     }
     else
     {
-        DrawString(px + BAG_ROW_MARGIN, py + BAG_PANEL_H - 34,
-            "上下:選択   B/X:使う   START:閉じる", GetColor(160, 160, 180));
+        DrawStringToHandle(px + BAG_ROW_MARGIN, py + BAG_PANEL_H - 34,
+            "上下:選択   B/X:使う   START:閉じる", GetColor(160, 160, 180),fontHandle_);
     }
 
     SetFontSize(prevFontSize);

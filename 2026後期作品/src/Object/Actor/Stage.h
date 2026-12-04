@@ -18,6 +18,7 @@ public:
 	virtual ~Stage(void);
 
 	void Update(void)override;
+	void UpdateDebug(void);
 	void Draw(void)override;
 	void Release(void)override;
 
@@ -57,5 +58,6 @@ private:
 	};
 
 	WaypointGraph waypointGraph_;
+	bool isDebug_;
 };
 

@@ -23,8 +23,30 @@ public:
 		MDL_GOLD,
 		IMG_TITLE,
 		IMG_TITLE_LOGO,
+		IMG_CLEAR,
+		IMG_CLEAR_LOGO,
+		IMG_GAMEOVER,
+		IMG_GAMEOVER_LOGO,
+		IMG_HP,
+		IMG_ENEMY_HP,
+		IMG_HP_FRAME,
+		IMG_SP,
+		IMG_SP_FRAME,
+		IMG_BUTTON_SELECT,
+		IMG_START_BUTTON,
+		IMG_SETTING_BUTTON,
+		IMG_EXIT_BUTTON,
+		IMG_MENUE_BUTTON,
+		IMG_KEYCON_BUTTON,
+		IMG_RE_TITLE_BUTTON,
+		IMG_RE_GAME_BUTTON,
+		IMG_RETRY_BUTTON,
+		IMG_KEY_CONFIG_PAD,
+		IMG_KEY_CONFIG_KEYBORD,
 		MAIN_STAGE,
 		MAIN_STAGE_COLLISION,
+		FONT_LIGHT_NOVEL_POP,
+		FONT_YASASHISA_GOSHIC
 	};
 
 	// 明示的にインステンスを生成する
@@ -57,7 +79,7 @@ private:
 	std::map<SRC, Resource*> resourcesMap_;
 
 	// 読み込み済みリソース
-	std::map<SRC, Resource&> loadedMap_;
+	std::map<SRC, Resource*> loadedMap_;
 
 	Resource dummy_;
 

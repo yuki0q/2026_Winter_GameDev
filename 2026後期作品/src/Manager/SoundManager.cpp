@@ -1,6 +1,7 @@
 #include "SoundManager.h"
 
 #include <DxLib.h>
+#include <vector>
 #include <algorithm>
 #include "SoundTable.cpp"
 
@@ -40,24 +41,37 @@ void SoundManager::LoadSceneSound(LoadScene scene)
 	{
 	case LoadScene::SYSTEM: table = &SoundTable_System::Table; break;
 	case LoadScene::TITLE: table = &SoundTable_Title::Table; break;
-	case LoadScene::SELECT: table = &SoundTable_Select::Table; break;
 	case LoadScene::GAME:  table = &SoundTable_Game::Table; break;
-	case LoadScene::RESULT:  table = &SoundTable_Result::Table; break;
+	case LoadScene::CLEAR:  table = &SoundTable_Clear::Table; break;
+	case LoadScene::GAMEOVER: table = &SoundTable_GameOver::Table; break;
 	}
 
 	// 存在しないテーブルを選んでいたら処理しない
 	if (!table) return;
 
-	// 指定したテーブルのサウンドを全て読み込む
 	for (auto& [id, path] : *table)
 	{
-		// サウンドを読み込む
+		auto prevIt = handles_.find(id);
+		if (prevIt != handles_.end() && prevIt->second != -1)
+		{
+			DeleteSoundMem(prevIt->second);
+		}
 		handles_[id] = LoadSoundMem(path.c_str());
 	}
 }
 
 void SoundManager::DeleteSceneSound(LoadScene scene)
 {
+	for (int dupHandle : duplicatedHandles_)
+	{
+		if (dupHandle != -1)
+		{
+			StopSoundMem(dupHandle);
+			DeleteSoundMem(dupHandle);
+		}
+	}
+	duplicatedHandles_.clear();
+
 	// 空のテーブルを用意
 	const std::unordered_map<SoundID, std::string>* table = nullptr;
 
@@ -66,9 +80,9 @@ void SoundManager::DeleteSceneSound(LoadScene scene)
 	{
 	case LoadScene::SYSTEM: table = &SoundTable_System::Table; break;
 	case LoadScene::TITLE: table = &SoundTable_Title::Table; break;
-	case LoadScene::SELECT: table = &SoundTable_Select::Table; break;
 	case LoadScene::GAME:  table = &SoundTable_Game::Table; break;
-	case LoadScene::RESULT:  table = &SoundTable_Result::Table; break;
+	case LoadScene::CLEAR:  table = &SoundTable_Clear::Table; break;
+	case LoadScene::GAMEOVER: table = &SoundTable_GameOver::Table; break;
 	}
 
 	// 存在しないテーブルを選んでいたら処理しない
@@ -145,6 +159,7 @@ void SoundManager::PlaySE(SoundID id)
 	// IDからサウンドハンドルを抽出
 	auto it = handles_.find(id);
 
+
 	// サウンドが読み込まれているか？
 	if (it == handles_.end())
 		// 読み込まれていないので終了
@@ -158,10 +173,42 @@ void SoundManager::PlaySE(SoundID id)
 
 	// SEは複数同時再生を許可
 	PlaySoundMem(it->second, DX_PLAYTYPE_BACK, true);
+	//auto it = handles_.find(id);
+	//if (it == handles_.end())
+	//{
+	//	OutputDebugStringA("[SoundManager] PlaySE: ID not found in handles_\n");
+	//	return;
+	//}
+
+	//char buf[160];
+	//std::snprintf(buf, sizeof(buf), "[SoundManager] PlaySE id=%d handle=%d\n",
+	//	static_cast<int>(id), it->second);
+	//OutputDebugStringA(buf);
+
+	//if (it->second == -1) return;
+	//// 実音量を計算
+	//int volume = static_cast<int>(seVolume_ * (masterVolume_ / 255.0f));
+
+	//// 音量を変更
+	//ChangeVolumeSoundMem(volume, it->second);
+
+	//// SEは複数同時再生を許可
+	//PlaySoundMem(it->second, DX_PLAYTYPE_BACK, true);
 }
 
 void SoundManager::DeleteAll(void)
 {
+
+	for (int dupHandle : duplicatedHandles_)
+	{
+		if (dupHandle != -1)
+		{
+			StopSoundMem(dupHandle);
+			DeleteSoundMem(dupHandle);
+		}
+	}
+	duplicatedHandles_.clear();
+
 	// サウンドが1つも読み込まれてないなら処理しない
 	if (handles_.empty())
 		return;
@@ -231,4 +278,99 @@ void SoundManager::SetMasterVolume(int volume)
 			ChangeVolumeSoundMem(volume, it->second);
 		}
 	}
+}
+
+void SoundManager::PlayLoopSE(SoundID id)
+{
+	auto it = handles_.find(id);
+	if (it == handles_.end())
+		return;
+
+	int volume = static_cast<int>(seVolume_ * (masterVolume_ / 255.0f));
+	ChangeVolumeSoundMem(volume, it->second);
+
+	// すでに再生中なら最初からやり直さない
+	if (CheckSoundMem(it->second) == 1)
+		return;
+}
+
+void SoundManager::StopLoopSE(SoundID id)
+{
+	auto it = handles_.find(id);
+	if (it == handles_.end())
+		return;
+
+	if (CheckSoundMem(it->second) != 0)
+	{
+		StopSoundMem(it->second);
+	}
+}
+
+bool SoundManager::IsPlayingSE(SoundID id) const
+{
+	auto it = handles_.find(id);
+	if (it == handles_.end())
+		return false;
+
+	return CheckSoundMem(it->second) == 1;
+}
+
+int SoundManager::CreateLoopSEHandle(SoundID id)
+{
+	auto it = handles_.find(id);
+	if (it == handles_.end() || it->second == -1)
+	{
+		return -1;
+	}
+
+	int dupHandle = DuplicateSoundMem(it->second);
+	if (dupHandle != -1)
+	{
+		duplicatedHandles_.push_back(dupHandle);
+	}
+	return dupHandle;
+}
+
+void SoundManager::PlayLoopSEHandle(int handle, float volumeScale)
+{
+	if (handle == -1) return;
+
+	const int playState = CheckSoundMem(handle);
+	if (playState == -1) return; // 無効ハンドルなら再生しない
+
+	float clampedScale = std::clamp(volumeScale, 0.0f, 1.0f);
+	int volume = static_cast<int>(seVolume_ * (masterVolume_ / 255.0f) * clampedScale);
+	ChangeVolumeSoundMem(volume, handle);
+
+	if (playState == 1)
+	{
+		return;
+	}
+
+	PlaySoundMem(handle, DX_PLAYTYPE_LOOP, true);
+}
+
+void SoundManager::StopLoopSEHandle(int handle)
+{
+	if (handle == -1) return;
+
+	if (CheckSoundMem(handle) != 0)
+	{
+		StopSoundMem(handle);
+	}
+}
+
+void SoundManager::DeleteSEHandle(int& handle)
+{
+	if (handle == -1) return;
+
+	StopSoundMem(handle);
+	DeleteSoundMem(handle);
+
+	auto it = std::find(duplicatedHandles_.begin(), duplicatedHandles_.end(), handle);
+	if (it != duplicatedHandles_.end())
+	{
+		duplicatedHandles_.erase(it);
+	}
+	handle = -1;
 }

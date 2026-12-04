@@ -37,6 +37,9 @@ public:
 	// 攻撃のダメージ量は、斧の値（weapon_param.csv の AXE）を使う
 	int GetAttackDamage(void) const override;
 
+	// プレイヤーを発見して交戦中か（逃走・撃破・未発見時は false）
+	bool IsBattleActive(void) const;
+
 protected:
 
 	float walkTimer_;

@@ -1,6 +1,8 @@
 #include <cmath>
 #include "../../../../Utility/AsoUtility.h"
 #include "../../../Collider/ColliderCapsule.h"
+#include "../../../Collider/ColliderModel.h"
+#include "../../../../Manager/SoundManager.h"
 #include "../../Weapon/WeaponManager.h"
 #include "../Player.h"
 #include "EnemyBase.h"
@@ -133,6 +135,12 @@ void EnemyBase::Release(void)
         weaponManager_->Release();
     }
 
+    if (auto* sound = SoundManager::GetInstance())
+    {
+        sound->DeleteSEHandle(walkSeHandle_);
+        sound->DeleteSEHandle(runSeHandle_);
+    }
+
 	CharactorBase::Release();
 }
 
@@ -192,6 +200,19 @@ void EnemyBase::UpdateProcessPost(void)
     {
         weaponManager_->Update();
     }
+
+    // 敵側の UpdateProcessPost() 末尾での呼び出し例
+    if (isDead_)
+    {
+        UpdateMoveSE(false, false, 0.0f);
+        return;
+    }
+
+    const bool isWalk = (currentState_ == STATE::WALK);
+    const bool isRun = (currentState_ == STATE::RUN);
+    const float volScale = CalcDistanceVolumeScale(transform_.pos, player_->GetTransform().pos);
+
+    UpdateMoveSE(isWalk, isRun, volScale);
 }
 
 void EnemyBase::UpdateAttackCollider(void)
@@ -260,6 +281,7 @@ void EnemyBase::OnDamage(int damage, VECTOR attackedPos)
     }
     else
     {
+        if ((currentState_ == STATE::PREV_ATTACK)) return;
         // ダメージを受けたときにDAMAGEステートに移行する
         ChangeState(STATE::DAMAGE);
 
@@ -333,6 +355,50 @@ void EnemyBase::SetPosition(VECTOR spawnPos)
     transform_.Update();
 }
 
+bool EnemyBase::HasLineOfSight(const VECTOR& targetPos) const
+{
+    // 足元同士だと地面ポリゴンに接触するため、目線・胸元の高さにオフセットする
+    // （モデルのスケールに合わせて調整してください）
+    const float eyeHeight = 100.0f;
+    const VECTOR startPos = VAdd(transform_.pos, VGet(0.0f, eyeHeight, 0.0f));
+    const VECTOR endPos = VAdd(targetPos, VGet(0.0f, eyeHeight, 0.0f));
+
+    for (const auto& hitCol : hitColliders_)
+    {
+        if (hitCol == nullptr)
+        {
+            continue;
+        }
+        if (hitCol->GetTag() != ColliderBase::TAG::STAGE ||
+            hitCol->GetShape() != ColliderBase::SHAPE::MODEL)
+        {
+            continue;
+        }
+
+        const auto* colliderModel = dynamic_cast<const ColliderModel*>(hitCol);
+        if (colliderModel == nullptr || colliderModel->GetFollow() == nullptr)
+        {
+            continue;
+        }
+
+        const int modelHandle = colliderModel->GetFollow()->modelId;
+        if (modelHandle == -1)
+        {
+            continue;
+        }
+
+        // ステージの衝突用モデルと線分判定を行う
+        MV1_COLL_RESULT_POLY hitResult = MV1CollCheck_Line(modelHandle, -1, startPos, endPos);
+        if (hitResult.HitFlag != 0)
+        {
+            // 壁や柱に遮られている
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool EnemyBase::SearchCircle(const VECTOR& playerPos) const
 {
     // 敵とプレイヤーの距離を計算
@@ -365,6 +431,10 @@ bool EnemyBase::SearchPlayer(const VECTOR& playerPos) const
     // 敵からプレイヤーへの方向ベクトルを計算
     VECTOR dirToPlayer = VSub(playerPos, transform_.pos);
     dirToPlayer.y = 0.0f;
+    if (VSize(dirToPlayer) <= 0.001f)
+    {
+        return HasLineOfSight(playerPos);
+    }
     dirToPlayer = AsoUtility::VNormalize(dirToPlayer);
 
     // 内積から角度（コサイン値）を求める
@@ -374,12 +444,18 @@ bool EnemyBase::SearchPlayer(const VECTOR& playerPos) const
     float halfAngleRad = AsoUtility::Deg2RadD(param_.searchViewAngle * 0.5f);
     float thresholdCos = cosf(halfAngleRad);
 
-    if (dot >= thresholdCos)
+    if (dot < thresholdCos)
     {
-        return true; // 視界内にプレイヤーがいる
+        return false;
     }
 
-    return false;
+    // 壁などのステージ障害物に遮られていないか
+    if (!HasLineOfSight(playerPos))
+    {
+        return false;
+    }
+
+    return true;
 }
 
 void EnemyBase::SerachOscillation(void)
@@ -452,6 +528,48 @@ void EnemyBase::InitFacing(void)
     // 索敵の基準方向も同じ向きにそろえておく
     baseQuaRot_ = transform_.quaRot;
     currentSearchQuaRot_ = transform_.quaRot;
+}
+
+void EnemyBase::InitPost(void)
+{
+    SoundManager::GetInstance()->LoadSceneSound(LoadScene::GAME);
+
+    hp_ = hpMax_ = param_.hp;
+    ChangeState(STATE::IDLE);
+}
+
+void EnemyBase::UpdateMoveSE(bool isWalk, bool isRun, float volumeScale)
+{
+    auto* sound = SoundManager::GetInstance();
+    if (!sound) return;
+
+    if (isWalk && volumeScale > 0.01f)
+    {
+        sound->StopLoopSEHandle(runSeHandle_);
+        sound->PlayLoopSEHandle(walkSeHandle_, volumeScale);
+    }
+    else if (isRun && volumeScale > 0.01f)
+    {
+        sound->StopLoopSEHandle(walkSeHandle_);
+        sound->PlayLoopSEHandle(runSeHandle_, volumeScale);
+    }
+    else
+    {
+        sound->StopLoopSEHandle(walkSeHandle_);
+        sound->StopLoopSEHandle(runSeHandle_);
+    }
+}
+
+float EnemyBase::CalcDistanceVolumeScale(const VECTOR& selfPos, const VECTOR& playerPos, float maxDist)
+{
+    if (maxDist <= 0.0f) return 1.0f;
+
+    VECTOR diff = VSub(playerPos, selfPos);
+    float dist = VSize(diff);
+    if (dist >= maxDist) return 0.0f;
+
+    float rate = 1.0f - (dist / maxDist);
+    return rate * rate;
 }
 
 void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,

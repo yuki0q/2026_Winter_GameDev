@@ -20,6 +20,7 @@ struct PlayerParam
 	float capsuleRadius = 25.0f;
 	std::string mainWeapon = "SWORD";	// 右手に持つ武器（アニメ・動きの種類を決める）
 	std::string subWeapon = "SHIELD";	// 左手に持つ武器（無ければ NONE）
+	std::string rootBone = "mixamorig:Hips";	// ルートモーションで使うルートボーン（モデルのフレーム名または番号）
 };
 
 // メイン武器の種類ごとに変わる動きのパラメータ（PlayerStyle.csv）
@@ -79,6 +80,7 @@ struct PlayerAnimData
 	std::string name;	// 「IDLE」などの名前（enumとの対応はキャラクター側で行う）
 	float speed = 30.0f;
 	std::string path;	// PATH_MODEL からの相対パス
+	std::string rootMotion;	// ルートモーション（NONE / XZ / XYZ。省略すると NONE）
 };
 
 class PlayerDataTable

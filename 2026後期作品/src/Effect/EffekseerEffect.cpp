@@ -40,6 +40,20 @@ void EffekseerEffect::Init(void)
 		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
 	}
 
+	effSlashLight_ = LoadEffekseerEffect(
+			(Application::PATH_EFFECT + "SlashLight.efkefc").c_str());
+
+	if (effSlashLight_ == -1) {
+		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
+	}
+
+	effUltSlash_ = LoadEffekseerEffect(
+			(Application::PATH_EFFECT + "UltSlash.efkefc").c_str());
+
+	if (effUltSlash_ == -1) {
+		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
+	}
+
 }
 
 void EffekseerEffect::Update(void)
@@ -82,6 +96,19 @@ void EffekseerEffect::AttackLightEffect(const VECTOR& pos, const VECTOR& scl, co
 		playAtackLight_, rot.x, rot.y, rot.z);
 }
 
+int EffekseerEffect::UltSlashEffect(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot)
+{
+	if (effUltSlash_ == -1) return -1;
+
+	int handle = PlayEffekseer3DEffect(effUltSlash_);
+	if (handle == -1) return -1;
+
+	SetScalePlayingEffekseer3DEffect(handle, scl.x, scl.y, scl.z);
+	SetPosPlayingEffekseer3DEffect(handle, pos.x, pos.y, pos.z);
+	SetRotationPlayingEffekseer3DEffect(handle, rot.x, rot.y, rot.z);
+	return handle;
+}
+
 void EffekseerEffect::TrailUpdate(TopBase* top, VECTOR& pos)
 {
 	if (!top) return;
@@ -109,32 +136,76 @@ void EffekseerEffect::TrailStop(TopBase* top)
 	}
 }
 
-void EffekseerEffect::SkillUpdate(TopBase* top, VECTOR& pos)
+void EffekseerEffect::SlashLightStart(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot)
 {
-	if (!top) return;
+	if (effSlashLight_ == -1) return;
 
-	auto it = activeSkills_.find(top);
-	if (it != activeSkills_.end()) {
-		int handle = it->second; // 保存されていたハンドルを取得
+	// 二重再生を防ぐため、再生中なら一度止める
+	SlashLightStop();
 
-		// エフェクトがまだ再生中なら位置を更新
-		if (IsEffekseer3DEffectPlaying(handle) == 0) {
-			SetPosPlayingEffekseer3DEffect(handle, pos.x, pos.y, pos.z);
-		}
+	playSlashLight_ = PlayEffekseer3DEffect(effSlashLight_);
+	if (playSlashLight_ == -1) return;
+
+	SetScalePlayingEffekseer3DEffect(playSlashLight_, scl.x, scl.y, scl.z);
+	SetPosPlayingEffekseer3DEffect(playSlashLight_, pos.x, pos.y, pos.z);
+	SetRotationPlayingEffekseer3DEffect(playSlashLight_, rot.x, rot.y, rot.z);
+}
+
+void EffekseerEffect::SlashLightUpdate(const VECTOR& pos, const VECTOR& rot)
+{
+	if (playSlashLight_ == -1) return;
+
+	if (IsEffekseer3DEffectPlaying(playSlashLight_) == 0)
+	{
+		SetPosPlayingEffekseer3DEffect(playSlashLight_, pos.x, pos.y, pos.z);
+		SetRotationPlayingEffekseer3DEffect(playSlashLight_, rot.x, rot.y, rot.z);
+	}
+	else
+	{
+		playSlashLight_ = -1;
 	}
 }
 
-void EffekseerEffect::SkillStop(TopBase* top)
+void EffekseerEffect::SlashLightStop(void)
 {
-	if (!top) return;
-
-	// マップからこのコマのエフェクトを探して止める
-	auto it = activeSkills_.find(top);
-	if (it != activeSkills_.end()) {
-		StopEffekseer3DEffect(it->second);
-		activeSkills_.erase(it); // 止め終わったらマップから削除
+	if (playSlashLight_ != -1)
+	{
+		StopEffekseer3DEffect(playSlashLight_);
+		playSlashLight_ = -1;
 	}
 }
+
+bool EffekseerEffect::IsSlashLightPlaying(void) const
+{
+	return (playSlashLight_ != -1) && (IsEffekseer3DEffectPlaying(playSlashLight_) == 0);
+}
+
+//void EffekseerEffect::SkillUpdate(TopBase* top, VECTOR& pos)
+//{
+//	if (!top) return;
+//
+//	auto it = activeSkills_.find(top);
+//	if (it != activeSkills_.end()) {
+//		int handle = it->second; // 保存されていたハンドルを取得
+//
+//		// エフェクトがまだ再生中なら位置を更新
+//		if (IsEffekseer3DEffectPlaying(handle) == 0) {
+//			SetPosPlayingEffekseer3DEffect(handle, pos.x, pos.y, pos.z);
+//		}
+//	}
+//}
+
+//void EffekseerEffect::SkillStop(TopBase* top)
+//{
+//	if (!top) return;
+//
+//	// マップからこのコマのエフェクトを探して止める
+//	auto it = activeSkills_.find(top);
+//	if (it != activeSkills_.end()) {
+//		StopEffekseer3DEffect(it->second);
+//		activeSkills_.erase(it); // 止め終わったらマップから削除
+//	}
+//}
 
 void EffekseerEffect::ClearAllTrails(void)
 {

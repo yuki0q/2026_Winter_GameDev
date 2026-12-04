@@ -48,14 +48,19 @@ public:
 
     void FireLightEffect(const VECTOR& pos,const VECTOR& scl, const VECTOR& rot);
     void AttackLightEffect(const VECTOR& pos,const VECTOR& scl, const VECTOR& rot);
-    void TrailIdleStart(TopBase* top, const int type);
-    void TrailDashStart(TopBase* top, const int type);
+    int UltSlashEffect(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot);
+
     void TrailUpdate(TopBase* top, VECTOR& pos);
     void TrailStop(TopBase* top);
 
-    void SkillStart(TopBase* top, const int type);
+    void SlashLightStart(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot);
+    void SlashLightUpdate(const VECTOR& pos, const VECTOR& rot);
+    void SlashLightStop(void);
+    bool IsSlashLightPlaying(void) const;
+
+    /*void SkillStart(TopBase* top, const int type);
     void SkillUpdate(TopBase* top, VECTOR& pos);
-    void SkillStop(TopBase* top);
+    void SkillStop(TopBase* top);*/
 
     void ClearAllTrails(void);
 
@@ -64,9 +69,12 @@ private:
     // 火花エフェクト
     int effFireLight_;
     int effAttackLight_;
+    int effSlashLight_;
+    int effUltSlash_;
 
     int playFireLight_;
     int playAtackLight_;
+    int playSlashLight_;
 
     int playNowTrail_;
 

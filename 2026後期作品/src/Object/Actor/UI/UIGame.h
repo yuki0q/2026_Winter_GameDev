@@ -4,7 +4,6 @@
 #include "../Charactor/Enemy/EnemyManager.h"
 #include <memory>
 
-
 class UIGame : public UIBase
 {
 public:
@@ -22,7 +21,25 @@ private:
 	std::shared_ptr<Player> player_;
 	std::shared_ptr<EnemyManager> enemyManager_;
 
-	// 必要に応じてUI用の画像ハンドルなどを保持
+	bool bossActive_;
+	int imgHpBar_;
+	int imgEnemyHpBar_;
+	int imgHpFrame_;
+	int imgHpBarSrc_;
+	int imgEnemyHpBarSrc_;
 
-	// int imgHpBar_;
+	int imgSpBar_;
+	int imgSpFrame_;
+	int imgSpBarSrc_;
+
+	int frameW_;      // フレーム画像の元幅
+	int frameH_;      // フレーム画像の元高さ
+
+	// 指定位置・指定幅でHPバーを描画する共通ヘルパ
+	void DrawHpGauge(int x, int y, int drawWidth, int hp, int hpMax, bool isBoss) const;
+
+	// 敵頭上のHPバーを3Dビルボードで描画（壁などの奥ではZバッファにより隠れる）
+	void DrawEnemyHpBillboard3D(const VECTOR& headPos, float worldWidth, int hp, int hpMax) const;
+
+	void DrawSpGauge(int x, int y, int drawWidth, int sp, int spMax) const;
 };

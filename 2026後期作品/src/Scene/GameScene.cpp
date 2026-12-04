@@ -12,6 +12,7 @@
 #include "../Object/Actor/Charactor/Player.h"
 #include "../Object/Actor/Charactor/Enemy/EnemyManager.h"
 #include "../Object/Actor/Charactor/Enemy/EnemyAlter.h"
+#include "../Object/Actor/Charactor/Enemy/EnemyOgre.h"
 #include "../Object/Actor/Weapon/WeaponManager.h"
 #include "../Object/Actor/Item/ItemManager.h"
 #include "../Object/Actor/Item/ItemHpPotion.h"
@@ -162,11 +163,11 @@ void GameScene::Init(void)
 	SetShadowMapDrawArea(shadowMapHandle_, VGet(-5000.0f, -70.0f, -6000.0f), 
 		VGet(6000.0f, 1500.0f, 8000.0f));
 
-	// タイトル画面に必要なサウンドをロード
+	// 必要なサウンドをロード
 	SoundManager::GetInstance()->LoadSceneSound(LoadScene::GAME);
 
-	// タイトルBGMを再生（自動でループ再生されます）
-	SoundManager::GetInstance()->PlayBGM(SoundID::BGM_BATTLE);
+	// BGMを再生（自動でループ再生されます）
+	SoundManager::GetInstance()->PlayBGM(SoundID::BGM_GAME);
 	SoundManager::GetInstance()->SetBgmVolume(160); 
 
 	gameUI_ = std::make_unique<UIGame>(player_, enemyManager_);
@@ -237,6 +238,29 @@ void GameScene::Update(void)
 	if (gameUI_)
 	{
 		gameUI_->Update();
+	}
+
+	if (enemyManager_)
+	{
+		bool isOgreBattle = false;
+		for (const auto& enemy : enemyManager_->GetEnemies())
+		{
+			if (!enemy) continue;
+
+			const auto* ogre = dynamic_cast<const EnemyOgre*>(enemy.get());
+			if (ogre && ogre->IsBattleActive())
+			{
+				isOgreBattle = true;
+				break;
+			}
+		}
+
+		auto* sound = SoundManager::GetInstance();
+		if (sound)
+		{
+			sound->PlayBGM(isOgreBattle ? SoundID::BGM_BATTLE : SoundID::BGM_GAME);
+			sound->SetBgmVolume(160);
+		}
 	}
 
 	if (player_ && player_->GetDead())
@@ -324,11 +348,6 @@ void GameScene::Draw(void)
 	SetUseZBuffer3D(TRUE);
 	SetWriteZBuffer3D(TRUE);
 
-	if (itemManager_)
-	{
-		itemManager_->DrawPickupPrompt();
-	}
-
 	// 3D描画が終わったあとの2D描画フェーズでUIを描画する
 	if (gameUI_)
 	{
@@ -338,6 +357,8 @@ void GameScene::Draw(void)
 	// バッグ画面（UIの上に重ねる）
 	if (itemManager_)
 	{
+		itemManager_->DrawPickupPrompt();
+		itemManager_->DrawPickupMessages();
 		itemManager_->DrawBag();
 	}
 	//TestDrawShadowMap(shadowMapHandle_, 0, 0, 300, 300);
@@ -390,6 +411,7 @@ void GameScene::Collision(void)
 			EffekseerEffect::GetInstance()->FireLightEffect(
 				hit.pos, { 7.0f, 7.0f, 7.0f }, { 0.0f, 0.0f, 0.0f });
 			hitStopTimer_ = HITSTOP_FRAME;
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_PARY);
 		}
 		else
 		{
@@ -702,6 +724,7 @@ void GameScene::CollisionParry(void)
 
 			// 取得した座標にエフェクトを発生させる
 			EffekseerEffect::GetInstance()->FireLightEffect(effectPos, effectScl, effectRot);
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_PARY);
 
 			// パリィ成功時に画面を揺らす
 			//sceMng_.SetShakePower(SHAKE_POWER_MAX);

@@ -247,8 +247,13 @@ void PlayerDataTable::LoadParam(void)
 	p.mainWeapon = r[15];
 	p.subWeapon = r[16];
 
-	param_ = p;
+	// ルートモーションで使うルートボーン（18列目。省略可）
+	if (r.size() >= 18)
+	{
+		p.rootBone = r[17];
+	}
 
+	param_ = p;
 }
 
 void PlayerDataTable::LoadStyle(void)
@@ -347,6 +352,12 @@ void PlayerDataTable::LoadAnim(void)
 		a.name = r[1];
 		a.speed = CsvLoader::ToFloat(r[2], 30.0f);
 		a.path = r[3];
+
+		// ルートモーション（5列目。省略可）
+		if (r.size() >= 5)
+		{
+			a.rootMotion = r[4];
+		}
 
 		anims_[r[0]].push_back(a);
 	}

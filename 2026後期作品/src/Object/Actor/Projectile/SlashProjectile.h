@@ -65,6 +65,9 @@ private:
 
 	std::set<const void*> hitTargets_;
 
+	int effectHandle_;
+	void StopEffect(void);
+
 	// 三日月型の面を1枚描画（高さのずらし量を指定）
 	void DrawCrescent(float offsetY, int alpha) const;
 

@@ -4,6 +4,7 @@
 #include "../../../Utility/AsoUtility.h"
 #include "../../../Manager/InputManager.h"
 #include "../../../Manager/SceneManager.h"
+#include "../../../Manager/SoundManager.h"
 #include "../../../Manager/Camera.h"
 #include "../../../Application.h"
 #include "../../Collider/ColliderLine.h"
@@ -12,6 +13,7 @@
 #include "../Weapon/WeaponSword.h"
 #include "../Weapon/WeaponGreatSword.h"
 #include "../Weapon/WeaponShield.h"
+#include "../../../Effect/EffekseerEffect.h"
 #include <Windows.h>
 #include <algorithm>
 #include <cctype>
@@ -68,6 +70,20 @@ namespace
 		return WEAPON_SLOT::RIGHT_HAND;
 	}
 
+	// player_anim.csv の rootMotion 列（NONE / XZ / XYZ）を数値に変換する（0: なし  1: XZのみ  2: XYZ）
+	int ParseRootMotion(const std::string& str)
+	{
+		std::string upper = str;
+		for (auto& c : upper)
+		{
+			if (c >= 'a' && c <= 'z') { c = static_cast<char>(c - 'a' + 'A'); }
+		}
+
+		if (upper == "XZ") { return 1; }
+		if (upper == "XYZ") { return 2; }
+		return 0;
+	}
+
 	// モデルのフレーム（ボーン）の一覧を、出力ウィンドウに表示する（デバッグ用）
 	// player_hit.csv の boneStart / boneEnd に、番号またはフレーム名を書く時の確認に使う
 	void DumpModelFrames(int modelId)
@@ -93,6 +109,46 @@ namespace
 	}
 
 	const int ULT_MAX = 100;
+
+	// 武器種別とコンボ段数（0: DASH_ATTACK, 1?4: ATTACK_1?4）から攻撃SEを選ぶ
+	bool TryGetAttackSoundId(WEAPON_TYPE weaponType, int attackStep, SoundID& outId)
+	{
+		if (weaponType == WEAPON_TYPE::GREAT_SWORD)
+		{
+			switch (attackStep)
+			{
+			case 0: outId = SoundID::SE_GREAT_SWORD_DASHATTACK; return true;
+			case 1: outId = SoundID::SE_GREAT_SWORD_ATTACK01;   return true;
+			case 2: outId = SoundID::SE_GREAT_SWORD_ATTACK02;   return true;
+			case 3: outId = SoundID::SE_GREAT_SWORD_ATTACK03;   return true;
+			default: return false;
+			}
+		}
+
+		// デフォルト（SWORD など）
+		switch (attackStep)
+		{
+		case 0: outId = SoundID::SE_SWORD_DASHATTACK; return true;
+		case 1: outId = SoundID::SE_SWORD_ATTACK01;   return true;
+		case 2: outId = SoundID::SE_SWORD_ATTACK02;   return true;
+		case 3: outId = SoundID::SE_SWORD_ATTACK03;   return true;
+		case 4: outId = SoundID::SE_SWORD_ATTACK04;   return true;
+		default: return false;
+		}
+	}
+
+	// 武器種別からパリィ攻撃SEを選ぶ
+	bool TryGetParryAttackSoundId(WEAPON_TYPE weaponType, SoundID& outId)
+	{
+		if (weaponType == WEAPON_TYPE::GREAT_SWORD)
+		{
+			outId = SoundID::SE_GREAT_SWORD_PARY_ATTACK;
+			return true;
+		}
+
+		outId = SoundID::SE_SWORD_PARY_ATTACK;
+		return true;
+	}
 }
 
 Player::Player(void)
@@ -150,6 +206,12 @@ void Player::Release(void)
 {
 	CharactorBase::Release();
 	weaponManager_->Release();
+
+	if (auto* sound = SoundManager::GetInstance())
+	{
+		sound->DeleteSEHandle(walkSeHandle_);
+		sound->DeleteSEHandle(runSeHandle_);
+	}
 
 	if (mainHandle_ != -1) { MV1DeleteModel(mainHandle_); }
 	if (subHandle_ != -1) { MV1DeleteModel(subHandle_); }
@@ -393,6 +455,67 @@ void Player::UpdateSlash(void)
 	slashCooldown_ = slash.cooldown;
 }
 
+void Player::UpdateRootMotion(void)
+{
+
+	// 今のアニメーションのルートモーション設定
+	auto it = animRootMotion_.find(currentAnimId_);
+	const int mode = (it != animRootMotion_.end()) ? it->second : 0;
+
+	// ルートモーションを使わないアニメーションでは何もしない
+	if (mode == 0)
+	{
+		rootMotionSerial_ = -1;
+		return;
+	}
+
+	const int rootFrame = ResolveModelFrame(param_.rootBone);
+	if (rootFrame < 0)
+	{
+		return;
+	}
+
+	// Transform::Update で設定済みの、モデルの行列（移動・回転・拡大だけ。アニメーションは含まない）
+	const MATRIX modelMat = MV1GetMatrix(transform_.modelId);
+
+	// ルートボーンの現在位置を、モデル空間（キャラクターの座標や向きを除いた空間）で求める
+	// （アニメーション適用後の位置なので、アニメーションがルートボーンを動かした分が含まれる）
+	const VECTOR rootNow = VTransform(
+		MV1GetFramePosition(transform_.modelId, rootFrame), MInverse(modelMat));
+
+	// アニメーションを再生し始めた最初のフレームは、基準の位置を記録するだけ
+	if (rootMotionSerial_ != animPlaySerial_)
+	{
+		rootMotionSerial_ = animPlaySerial_;
+		rootRef_ = rootNow;
+		rootPrev_ = rootNow;
+		return;
+	}
+
+	// 前フレームからの移動量と、再生開始からの移動量（どちらもモデル空間）
+	VECTOR delta = VSub(rootNow, rootPrev_);
+	VECTOR offset = VSub(rootNow, rootRef_);
+	rootPrev_ = rootNow;
+
+	// XZ だけの場合は、上下の動きは座標に反映せず、アニメーションの見た目のままにする
+	if (mode == 1)
+	{
+		delta.y = 0.0f;
+		offset.y = 0.0f;
+	}
+
+	// キャラクターの座標を、ルートボーンが動いた分だけ移動する
+	//    （モデルの向き・拡大を反映したワールドでの移動量にする）
+	transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
+	transform_.Update();
+
+	// 見た目のモデルは、ルートボーンが動いた分だけ元へ戻す
+	//    （そのままだと、アニメーションの移動と座標の移動が二重にかかってしまう）
+	MV1SetMatrix(transform_.modelId,
+		MMult(MGetTranslate(VScale(offset, -1.0f)), MV1GetMatrix(transform_.modelId)));
+
+}
+
 std::string Player::GetCurrentMotionName(void) const
 {
 	switch (currentState_)
@@ -605,45 +728,6 @@ std::string Player::GetMotionDebugText(void) const
 
 }
 
-//void Player::UpdateKickInput(void)
-//{
-//
-//	// 蹴りのキー
-//	const int KICK_KEY = KEY_INPUT_F;
-//
-//	// 蹴りを出せるのは、待機・歩き・走りの間だけ
-//	if (currentState_ != STATE::IDLE &&
-//		currentState_ != STATE::WALK &&
-//		currentState_ != STATE::RUN)
-//	{
-//		return;
-//	}
-//
-//	auto const& ins = InputManager::GetInstance();
-//	if (!ins.IsTrgDown(KICK_KEY))
-//	{
-//		return;
-//	}
-//
-//	// 蹴りのアニメーション（player_anim.csv の KICK）が無い時は、出さない
-//	if (!PlayerDataTable::HasAnim(param_.mainWeapon, "KICK"))
-//	{
-//		return;
-//	}
-//
-//	ChangeState(STATE::KICK);
-//
-//}
-//
-//void Player::UpdateKick(void)
-//{
-//	// 蹴りのモーションが終わったら、待機へ戻る
-//	if (animController_->IsEnd())
-//	{
-//		ChangeState(STATE::IDLE);
-//	}
-//}
-
 void Player::UpdateComboTimer(void)
 {
 	if (comboTimer_ <= 0.0f)
@@ -707,6 +791,7 @@ void Player::ChangeState(STATE state)
 		break;
 	case STATE::AVOID:
 		PlayAnim(ANIM_TYPE::AVOID, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_AVOID);
 		break;
 	case STATE::ATTACK:
 		// 猶予からの再開でも新規でも、攻撃中は猶予を使わない（終了時に改めて設定する）
@@ -738,6 +823,16 @@ void Player::ChangeState(STATE state)
 			PlayAnim(ANIM_TYPE::ATTACK_4, false);
 		}
 
+		// 装備中のメイン武器に応じた攻撃SEを再生
+		if (auto* sound = SoundManager::GetInstance())
+		{
+			SoundID seId;
+			if (TryGetAttackSoundId(mainWeaponType_, attackStep_, seId))
+			{
+				sound->PlaySE(seId);
+			}
+		}
+		
 		break;
 	case STATE::PARRY:
 		PlayAnim(ANIM_TYPE::PARRY, false);
@@ -758,6 +853,7 @@ void Player::ChangeState(STATE state)
 		break;
 	case STATE::PARRYED:
 		PlayAnim(ANIM_TYPE::PARRYED, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_PARYED);
 		parryedBackSpeed_ = style_.parryedBackSpeed;
 		moveDir_ = Quaternion::PosAxis(transform_.quaRot, AsoUtility::DIR_F);
 		isDashEnable_ = false;
@@ -765,9 +861,20 @@ void Player::ChangeState(STATE state)
 	case STATE::PARRYATTACK:
 		PlayAnim(ANIM_TYPE::PARRYATTACK, false);
 		isDashEnable_ = false;
+
+		if (auto* sound = SoundManager::GetInstance())
+		{
+			SoundID seId;
+			if (TryGetParryAttackSoundId(mainWeaponType_, seId))
+			{
+				sound->PlaySE(seId);
+			}
+		}
+
 		break;
 	case STATE::PREV_ULT_ATTACK:
 		PlayAnim(ANIM_TYPE::PREV_SLASH_ATTACK, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_ULT_PREV_ATTACK);
 		isDashEnable_ = false;
 		isSlash_ = false;
 		{
@@ -788,17 +895,20 @@ void Player::ChangeState(STATE state)
 		break;
 	case STATE::ULT_ATTACK:
 		PlayAnim(ANIM_TYPE::SLASH_ATTACK, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_ULT_ATTACK);
 		isDashEnable_ = false;
 		isSlash_ = true;
 		break;
 	case STATE::DAMAGE:
 		PlayAnim(ANIM_TYPE::DAMAGE, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_DAMAGE);
 		// 攻撃終了時は判定をオフにする
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		isDashEnable_ = false;
 		break;
 	case STATE::DIE:
 		PlayAnim(ANIM_TYPE::DIE, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_DIE);
 		// 攻撃終了時は判定をオフにする
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		break;
@@ -1314,6 +1424,28 @@ void Player::DelayRotate(void)
 	CharactorBase::DelayRotate();
 }
 
+void Player::UpdateMoveSE(bool isWalk, bool isRun, float volumeScale)
+{
+	auto* sound = SoundManager::GetInstance();
+	if (!sound) return;
+
+	if (isWalk && volumeScale > 0.01f)
+	{
+		sound->StopLoopSEHandle(runSeHandle_);
+		sound->PlayLoopSEHandle(walkSeHandle_, volumeScale);
+	}
+	else if (isRun && volumeScale > 0.01f)
+	{
+		sound->StopLoopSEHandle(walkSeHandle_);
+		sound->PlayLoopSEHandle(runSeHandle_, volumeScale);
+	}
+	else
+	{
+		sound->StopLoopSEHandle(walkSeHandle_);
+		sound->StopLoopSEHandle(runSeHandle_);
+	}
+}
+
 void Player::UpdateProcessPost(void)
 {
 	if (isDead_) return;
@@ -1324,11 +1456,55 @@ void Player::UpdateProcessPost(void)
 	{
 		motionFrame_ += scnMng_.GetDeltaTime() * speedIt->second;
 	}
+	// ルートモーション：アニメーションでルートボーンが動いた分だけ、座標も移動する
+	// （武器や攻撃判定の位置は、この後で更新するので、移動後の位置に合う）
+	UpdateRootMotion();
 
 	// 攻撃判定が出ているフレームかを調べて、武器・体の部位の判定を切り替える
 	UpdateHitWindow();
 
 	weaponManager_->Update();
+
+	// 剣（RIGHT_HAND）への斬撃エフェクト追従
+	auto* eff = EffekseerEffect::GetInstance();
+	if (eff)
+	{
+		const auto& weapon = weaponManager_->GetWeapon(WEAPON_SLOT::RIGHT_HAND);
+		const bool isWeaponAttackActive =
+			(currentState_ == STATE::ULT_ATTACK || currentState_ == STATE::PARRYATTACK ||
+				currentState_ == STATE::PREV_ULT_ATTACK) &&
+			weapon && weapon->IsAttackEnable();
+
+		if (isWeaponAttackActive)
+		{
+			VECTOR bladePos = transform_.pos;
+			if (const auto* cap = dynamic_cast<const ColliderCapsule*>(weapon->GetCollider()))
+			{
+				bladePos = cap->GetCenter();
+			}
+
+			// プレイヤーの向きに合わせた回転（必要に応じてエフェクト側の基準角に合わせて調整）
+			VECTOR rot = VGet(0.0f, transform_.rot.y, 0.0f);
+
+			if (!eff->IsSlashLightPlaying())
+			{
+				eff->SlashLightStart(bladePos, VGet(10.0f, 10.0f, 10.0f), rot);
+			}
+			else
+			{
+				eff->SlashLightUpdate(bladePos, rot);
+			}
+		}
+		else
+		{
+			eff->SlashLightStop();
+		}
+	}
+
+	// 歩行・走行SEの更新（生存中のみ）
+	const bool isWalk = (currentState_ == STATE::WALK);
+	const bool isRun = (currentState_ == STATE::RUN);
+	UpdateMoveSE(isWalk, isRun, 1.0f);
 }
 
 void Player::DrawDegug(void)
@@ -1462,6 +1638,9 @@ void Player::InitAnimation(void)
 
 			// 経過フレームを数えるために、再生速度を覚えておく
 			animSpeeds_[static_cast<int>(it->second) + offset] = anim.speed;
+
+			// ルートモーションの設定（player_anim.csv の rootMotion 列）
+			animRootMotion_[static_cast<int>(it->second) + offset] = ParseRootMotion(anim.rootMotion);
 		}
 	}
 
@@ -1474,6 +1653,7 @@ void Player::PlayAnim(ANIM_TYPE type)
 {
 	currentAnimId_ = static_cast<int>(type) + animOffset_;
 	motionFrame_ = 0.0f;
+	++animPlaySerial_;
 	animController_->Play(static_cast<int>(type) + animOffset_);
 }
 
@@ -1481,6 +1661,7 @@ void Player::PlayAnim(ANIM_TYPE type, bool isLoop)
 {
 	currentAnimId_ = static_cast<int>(type) + animOffset_;
 	motionFrame_ = 0.0f;
+	++animPlaySerial_;
 	animController_->Play(static_cast<int>(type) + animOffset_, isLoop);
 }
 
@@ -1555,6 +1736,18 @@ bool Player::ChangeMainWeapon(WEAPON_TYPE type)
 
 void Player::InitPost(void)
 {
+	EffekseerEffect::GetInstance()->CreateInstance();
+	EffekseerEffect::GetInstance()->Init();
+	// 必要なサウンドをロード
+	SoundManager::GetInstance()->LoadSceneSound(LoadScene::GAME);
+
+	auto* sound = SoundManager::GetInstance();
+	if (sound)
+	{
+		walkSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_WALK);
+		runSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_RUN);
+	}
+
 	hp_ = hpMax_ = param_.hp;;
 	isDead_ = false;
 	isParry_ = false;

@@ -1,6 +1,7 @@
 #include "EnemyWizard.h"
 #include "../../../../Manager/ResourceManager.h"
 #include "../../../../Manager/SceneManager.h"
+#include "../../../../Manager/SoundManager.h"
 #include "../../../../Application.h"
 #include "../../../Collider/ColliderCapsule.h"
 #include "../../../Collider/ColliderLine.h"
@@ -94,8 +95,14 @@ void EnemyWizard::InitPost(void)
 	EffekseerEffect::GetInstance()->CreateInstance();
 	EffekseerEffect::GetInstance()->Init();
 
-	hp_ = hpMax_ = param_.hp;
-	ChangeState(STATE::IDLE);
+	EnemyBase::InitPost();
+
+	auto* sound = SoundManager::GetInstance();
+	if (sound)
+	{
+		walkSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_WIZARD_WALK);
+		runSeHandle_ = sound->CreateLoopSEHandle(SoundID::SE_WIZARD_RUN);
+	}
 }
 
 void EnemyWizard::UpdateProcessPost(void)

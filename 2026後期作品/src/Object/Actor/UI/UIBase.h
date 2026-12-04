@@ -1,6 +1,8 @@
 #pragma once
 #include "../ActorBase.h"
 
+class ResourceManager;
+
 class UIBase
 {
 public:
@@ -20,6 +22,10 @@ public:
 	float GetStep(void) const;
 
 protected:
+
+	// リソース管理
+	ResourceManager& resMng_;
+
 	// 画像のハンドルID
 	int img_;
 	// 有効・無効

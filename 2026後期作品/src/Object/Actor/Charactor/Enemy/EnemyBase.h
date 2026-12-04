@@ -127,6 +127,10 @@ protected:
     // 初期の向きを、スポーン位置からプレイヤーへの方向（水平）に合わせる
    // 各敵の InitTransform の中で、transform_.Update() の前に呼ぶ
     void InitFacing(void);
+    void InitPost(void)override;
+
+    void UpdateMoveSE(bool isWalk, bool isRun, float volumeScale = 1.0f);
+    float CalcDistanceVolumeScale(const VECTOR& selfPos, const VECTOR& playerPos, float maxDist = 1800.0f);
 
     ENEMY_TYPE enemyType_;
 
@@ -147,7 +151,8 @@ protected:
     // ステート遷移関数
     virtual void ChangeState(STATE newState) = 0;
 
-    //-----------------------------------------------------
+    bool HasLineOfSight(const VECTOR& targetPos) const;
+
     CalcPathCallback calcPathCallback_;
 
     // WaypointGraph から経路を取得し、現在地から次のウェイポイントへ向かう移動量（moveDir_, movePow_）を更新する
@@ -168,7 +173,6 @@ protected:
 
     VECTOR lastPathGoal_ = { 0.0f, 0.0f, 0.0f };
     float repathTimer_ = 0.0f;
-    //-----------------------------------------------------
 
     // デフォルトは有効（最初から出す敵用）
     bool isActive_ = true; 
@@ -212,4 +216,7 @@ protected:
 
     // 選択された攻撃パターン（0: ATTACK_1系, 1: ATTACK_2系）
     int attackPattern_;
+
+    int walkSeHandle_ = -1;
+    int runSeHandle_ = -1;
 };

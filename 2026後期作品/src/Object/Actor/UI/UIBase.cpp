@@ -1,10 +1,12 @@
 #include "UIBase.h"
+#include "../../../Manager/ResourceManager.h"
 
 UIBase::UIBase(void)
 	:
 	img_(-1),
 	active_(false),
-	step_(0.0f)
+	step_(0.0f),
+	resMng_(ResourceManager::GetInstance())
 {
 }
 
