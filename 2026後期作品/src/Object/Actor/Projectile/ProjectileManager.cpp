@@ -60,6 +60,14 @@ void ProjectileManager::Update(void)
 
 	UpdateDebug();
 
+	if (projectiles_.empty() && projectiles_.capacity() > 8)
+	{
+		std::vector<std::shared_ptr<SlashProjectile>>().swap(projectiles_);
+	}
+	if (magics_.empty() && magics_.capacity() > 16)
+	{
+		std::vector<std::shared_ptr<MagicProjectile>>().swap(magics_);
+	}
 }
 
 void ProjectileManager::Draw(void)
@@ -99,8 +107,22 @@ void ProjectileManager::Release(void)
 
 void ProjectileManager::SpawnSlash(const VECTOR& pos, const VECTOR& dir)
 {
-	projectiles_.push_back(std::make_shared<SlashProjectile>(
-		pos, dir, PlayerDataTable::GetSlashParam()));
+	/*projectiles_.push_back(std::make_shared<SlashProjectile>(
+		pos, dir, PlayerDataTable::GetSlashParam()));*/
+
+	try
+	{
+		auto slash = std::make_shared<SlashProjectile>(
+			pos, dir, PlayerDataTable::GetSlashParam());
+		if (slash)
+		{
+			projectiles_.push_back(std::move(slash));
+		}
+	}
+	catch (...)
+	{
+		// 環境依存の生成例外でゲーム全体が落ちないよう安全にスキップ
+	}
 }
 
 void ProjectileManager::CollisionToEnemies(
@@ -147,10 +169,22 @@ void ProjectileManager::CollisionToEnemies(
 void ProjectileManager::SpawnMagic(const VECTOR& pos, const VECTOR& dir, int damage,
 	const EnemyMagicParam& param)
 {
-	magics_.push_back(std::make_shared<MagicProjectile>(pos, dir, damage, param));
+	//magics_.push_back(std::make_shared<MagicProjectile>(pos, dir, damage, param));
+	try
+	{
+		auto magic = std::make_shared<MagicProjectile>(pos, dir, damage, param);
+		if (magic)
+		{
+			magics_.push_back(std::move(magic));
+		}
+	}
+	catch (...)
+	{
+		// 環境依存の生成例外でゲーム全体が落ちないよう安全にスキップ
+	}
 }
 
-std::vector<ProjectileManager::PlayerHitEvent> ProjectileManager::CollisionToPlayer(
+std::vector<ProjectileManager::PlayerHitEvent> ProjectileManager::CollisionToPlayer	(
 	const std::shared_ptr<Player>& player)
 {
 

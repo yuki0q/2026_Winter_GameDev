@@ -21,21 +21,20 @@ namespace
         outNodeIds.clear();
 
         // WaypointGraph::FindPath は [通過ノード座標..., goalPos] を返す前提
-        std::vector<VECTOR> rawPath;
-        if (!graph.FindPath(startPos, goalPos, rawPath) || rawPath.empty())
+        if (!graph.FindPath(startPos, goalPos, outPoints) || outPoints.empty())
         {
             return false;
         }
 
         const auto& nodes = graph.GetNodes();
-        for (size_t i = 0; i < rawPath.size(); ++i)
-        {
-            const VECTOR& pt = rawPath[i];
-            outPoints.push_back(pt);
+        outNodeIds.resize(outPoints.size());
 
-            if (i + 1 < rawPath.size())
+        for (size_t i = 0; i < outPoints.size(); ++i)
+        {
+            const VECTOR& pt = outPoints[i];
+
+            if (i + 1 < outPoints.size())
             {
-                std::string matchedId;
                 for (const auto& pair : nodes)
                 {
                     const WaypointNode& node = pair.second;
@@ -44,16 +43,15 @@ namespace
                     float dz = node.pos.z - pt.z;
                     if ((dx * dx + dy * dy + dz * dz) <= 0.001f)
                     {
-                        matchedId = node.id;
+                        outNodeIds[i] = node.id;
                         break;
                     }
                 }
-                outNodeIds.push_back(matchedId);
             }
             else
             {
                 // 最終目標点（プレイヤー位置など）
-                outNodeIds.push_back("");
+                outNodeIds[i].clear();
             }
         }
 

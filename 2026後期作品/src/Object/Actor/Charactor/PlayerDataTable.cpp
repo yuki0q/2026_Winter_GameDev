@@ -1,5 +1,5 @@
 #include <Windows.h>
-#include <set>
+#include <unordered_set>
 #include "../../../Manager/CsvLoader.h"
 #include "PlayerDataTable.h"
 
@@ -7,17 +7,15 @@ namespace
 {
 	// CSVの置き場所（実行時のカレントディレクトリ基準。既存の PATH_MODEL などに合わせて調整）
 	const std::string PATH_CSV = "Data/CSV/";
-
 	// アニメCSVで共通扱いにするキー
 	const std::string KEY_COMMON = "COMMON";
-
 	const float DEG_TO_RAD = DX_PI_F / 180.0f;
 
 	void LogWarning(const std::string& msg)
 	{
 		// 同じ警告は1回だけ出力する
 		// （毎フレーム呼ばれる場所で表に無い項目を引いても、出力が溜まって重くならないようにする）
-		static std::set<std::string> logged;
+		static std::unordered_set<std::string> logged;
 		if (!logged.insert(msg).second)
 		{
 			return;
@@ -48,19 +46,19 @@ void PlayerDataTable::Load(void)
 	isLoaded_ = true;
 }
 
-PlayerParam PlayerDataTable::GetParam(void)
+const PlayerParam& PlayerDataTable::GetParam(void)
 {
 	EnsureLoaded();
 	return param_;
 }
 
-PlayerSlashParam PlayerDataTable::GetSlashParam(void)
+const PlayerSlashParam& PlayerDataTable::GetSlashParam(void)
 {
 	EnsureLoaded();
 	return slash_;
 }
 
-PlayerStyle PlayerDataTable::GetStyle(const std::string& weapon)
+const PlayerStyle& PlayerDataTable::GetStyle(const std::string& weapon)
 {
 	EnsureLoaded();
 
@@ -74,7 +72,7 @@ PlayerStyle PlayerDataTable::GetStyle(const std::string& weapon)
 	return it->second;
 }
 
-WeaponParam PlayerDataTable::GetWeaponParam(const std::string& weapon)
+const WeaponParam& PlayerDataTable::GetWeaponParam(const std::string& weapon)
 {
 	EnsureLoaded();
 
@@ -109,7 +107,7 @@ float PlayerDataTable::GetAttackRate(const std::string& weapon, const std::strin
 
 }
 
-std::vector<PlayerHitData> PlayerDataTable::GetHitWindows(const std::string& weapon,
+const std::vector<PlayerHitData>& PlayerDataTable::GetHitWindows(const std::string& weapon,
 	const std::string& motion)
 {
 	EnsureLoaded();
@@ -121,7 +119,7 @@ std::vector<PlayerHitData> PlayerDataTable::GetHitWindows(const std::string& wea
 		it = hits_.find(KEY_COMMON + "|" + motion);
 	}
 
-	return it != hits_.end() ? it->second : std::vector<PlayerHitData>();
+	return it != hits_.end() ? it->second : emptyHitWindows_;
 }
 
 bool PlayerDataTable::HasAnim(const std::string& weapon, const std::string& animName)

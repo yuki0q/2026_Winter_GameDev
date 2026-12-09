@@ -1,6 +1,7 @@
 #pragma once
 #include "../ActorBase.h"
 #include "../../../Object/Common/AnimationController.h"
+#include <memory>
 
 class WeaponManager;
 
@@ -37,7 +38,6 @@ public:
 
 	int GetHP(void) { return hp_; }
 	int GetHPMax(void) { return hpMax_; }
-
 	int GetDead(void) { return isDead_; }
 
 protected:

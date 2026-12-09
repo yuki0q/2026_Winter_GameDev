@@ -1,6 +1,6 @@
 #pragma once
 #include <DxLib.h>
-#include <map>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -91,33 +91,28 @@ public:
 	static void Load(void);
 
 	// プレイヤー共通パラメータ
-	static PlayerParam GetParam(void);
-
+	static const PlayerParam& GetParam(void);
 	// 武器種別ごとの動きのパラメータ（weapon は "SWORD" など）
-	static PlayerStyle GetStyle(const std::string& weapon);
-
+	static const PlayerStyle& GetStyle(const std::string& weapon);
 	// 武器1本ごとのパラメータ
-	static WeaponParam GetWeaponParam(const std::string& weapon);
-
+	static const WeaponParam& GetWeaponParam(const std::string& weapon);
 	// 斬撃（飛び道具）のパラメータ
-	static PlayerSlashParam GetSlashParam(void);
+	static const PlayerSlashParam& GetSlashParam(void);
 
 	// 攻撃モーションごとのダメージ倍率（player_attack.csv）
 	// motion は「ATTACK_1」「DASH_ATTACK」「PARRY_ATTACK」など。無ければ 1.0
 	static float GetAttackRate(const std::string& weapon, const std::string& motion);
-
 	// 攻撃判定が出ている区間の一覧（player_hit.csv）
 	// 武器専用の行を探し、無ければ COMMON の行を返す。
 	// 行が無いモーションは空を返す（従来どおり、攻撃中ずっと判定が出る）
-	static std::vector<PlayerHitData> GetHitWindows(const std::string& weapon, const std::string& motion);
+	static const std::vector<PlayerHitData>& GetHitWindows(const std::string& weapon,
+		const std::string& motion);
 
 	// その武器で使えるアニメーション（共通を含む）に、指定の名前があるか
 	static bool HasAnim(const std::string& weapon, const std::string& animName);
-
 	// 武器種別ごとのアニメーション一覧
 	// COMMON（共通）に武器専用の行を重ね、同じ名前は武器専用が優先される
 	static std::vector<PlayerAnimData> GetAnims(const std::string& weapon);
-
 	// player_anim.csv に行がある武器名の一覧（COMMON を除く）。持ち替えで使うアニメを先に登録するのに使う
 	static std::vector<std::string> GetAnimWeaponNames(void);
 
@@ -135,9 +130,12 @@ private:
 	static inline bool isLoaded_ = false;
 	static inline PlayerParam param_;
 	static inline PlayerSlashParam slash_;
-	static inline std::map<std::string, PlayerStyle> styles_;
-	static inline std::map<std::string, WeaponParam> weapons_;
-	static inline std::map<std::string, std::vector<PlayerAnimData>> anims_;
-	static inline std::map<std::string, std::map<std::string, float>> attackRates_;
-	static inline std::map<std::string, std::vector<PlayerHitData>> hits_;
+	static inline PlayerStyle defaultStyle_{};
+	static inline WeaponParam defaultWeaponParam_{};
+	static inline std::vector<PlayerHitData> emptyHitWindows_{};
+	static inline std::unordered_map<std::string, PlayerStyle> styles_;
+	static inline std::unordered_map<std::string, WeaponParam> weapons_;
+	static inline std::unordered_map<std::string, std::vector<PlayerAnimData>> anims_;
+	static inline std::unordered_map<std::string, std::unordered_map<std::string, float>> attackRates_;
+	static inline std::unordered_map<std::string, std::vector<PlayerHitData>> hits_;
 };

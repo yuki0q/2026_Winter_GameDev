@@ -51,12 +51,6 @@ private:
 	// 当たり判定用モデル
 	Transform collStage_;
 
-	// 対象フレーム
-	const std::vector<std::string> TARGET_FRAME_NAMES =
-	{
-	"Ground",
-	};
-
 	WaypointGraph waypointGraph_;
 	bool isDebug_;
 };

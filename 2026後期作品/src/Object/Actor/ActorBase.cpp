@@ -63,6 +63,7 @@ void ActorBase::Release(void)
 	{
 		delete own.second;
 	}
+	ownColliders_.clear();
 
 }
 

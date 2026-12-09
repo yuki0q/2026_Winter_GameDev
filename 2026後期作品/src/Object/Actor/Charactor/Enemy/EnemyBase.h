@@ -11,7 +11,7 @@
 class Player;
 class ColliderCapsule;
 
-using CalcPathCallback = std::function<bool(const VECTOR& start, const VECTOR& goal, std::vector<VECTOR>& outPath)>;
+//using CalcPathCallback = std::function<bool(const VECTOR& start, const VECTOR& goal, std::vector<VECTOR>& outPath)>;
 
 class EnemyBase : public CharactorBase
 {
@@ -94,7 +94,7 @@ public:
     void SetActive(bool isActive) { isActive_ = isActive; }
     bool IsActive(void) const { return isActive_; }
 
-    void SetCalcPathCallback(CalcPathCallback callback) { calcPathCallback_ = std::move(callback); }
+    //void SetCalcPathCallback(CalcPathCallback callback) { calcPathCallback_ = std::move(callback); }
 
     // ステージ等で生成・ロード済みの WaypointGraph をセットする
     void SetWaypointGraph(const WaypointGraph* graph) { waypointGraph_ = graph; }
@@ -153,7 +153,7 @@ protected:
 
     bool HasLineOfSight(const VECTOR& targetPos) const;
 
-    CalcPathCallback calcPathCallback_;
+    //CalcPathCallback calcPathCallback_;
 
     // WaypointGraph から経路を取得し、現在地から次のウェイポイントへ向かう移動量（moveDir_, movePow_）を更新する
     // arrivalMarginRadius: キャラ側の追加半径（0.0f ならノード自身の hitRadius だけで判定）

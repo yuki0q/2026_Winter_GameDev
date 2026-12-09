@@ -1,7 +1,8 @@
 #pragma once
 #include <DxLib.h>
 #include <memory>
-#include <set>
+#include <algorithm>
+#include <vector>
 #include "../../Common/Transform.h"
 #include "../../Collider/ColliderCapsule.h"
 #include "../Charactor/PlayerDataTable.h"
@@ -31,8 +32,17 @@ public:
 	const ColliderCapsule* GetCapsule(void) const { return collider_.get(); }
 
 	// 同じ相手に何度も当たらないようにするための履歴（貫通する飛び道具用）
-	bool HasHit(const void* target) const { return hitTargets_.count(target) > 0; }
-	void AddHit(const void* target) { hitTargets_.insert(target); }
+	bool HasHit(const void* target) const 
+	{ 
+		return std::find(hitTargets_.begin(), hitTargets_.end(), target) != hitTargets_.end();
+	}
+	void AddHit(const void* target) 
+	{
+		if (!HasHit(target))
+		{
+			hitTargets_.push_back(target);
+		}
+	}
 
 private:
 
@@ -63,7 +73,7 @@ private:
 	float traveled_;
 	bool isDead_;
 
-	std::set<const void*> hitTargets_;
+	std::vector<const void*> hitTargets_;
 
 	int effectHandle_;
 	void StopEffect(void);

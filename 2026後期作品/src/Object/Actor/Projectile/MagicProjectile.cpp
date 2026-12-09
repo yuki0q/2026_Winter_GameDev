@@ -21,6 +21,11 @@ MagicProjectile::MagicProjectile(const VECTOR& pos, const VECTOR& dir, int damag
 	}
 	dir_ = AsoUtility::VNormalize(dir_);
 
+	if (param_.radius <= 0.0f)
+	{
+		param_.radius = 10.0f;
+	}
+
 	transform_.pos = pos;
 	transform_.scl = AsoUtility::VECTOR_ONE;
 	transform_.quaRot = Quaternion::Identity();
@@ -55,7 +60,7 @@ void MagicProjectile::Update(void)
 	transform_.Update();
 
 	// ”ò‹——£‚É’B‚µ‚½‚çÁ‚¦‚é
-	if (traveled_ >= param_.range)
+	if (param_.range <= 0.0f || traveled_ >= param_.range)
 	{
 		isDead_ = true;
 	}

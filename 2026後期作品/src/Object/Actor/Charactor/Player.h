@@ -2,7 +2,7 @@
 #include "CharactorBase.h"
 #include "PlayerDataTable.h"
 #include "../Weapon/WeaponBase.h"
-#include <map>
+#include <unordered_map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -164,11 +164,10 @@ protected:
 	float motionFrame_ = 0.0f;
 
 	// アニメーション番号ごとの再生速度（player_anim.csv の speed）
-	std::map<int, float> animSpeeds_;
-
+	std::unordered_map<int, float> animSpeeds_;
 	// ルートモーション：アニメーションでルートボーン（ヒップなど）が移動した分だけ、キャラクターの座標も移動させる
 	// アニメーション番号ごとの設定（0: なし  1: 水平方向(XZ)だけ  2: 上下も含めて(XYZ)）
-	std::map<int, int> animRootMotion_;
+	std::unordered_map<int, int> animRootMotion_;
 
 	// PlayAnim を呼ぶたびに増える番号（アニメーションの再生開始を検出する）と、
 	// ルートモーションの基準を取った時の番号
@@ -196,7 +195,7 @@ protected:
 
 	// 今のモーションの、判定が出ている区間（player_hit.csv）
 	std::string hitMotion_;
-	std::vector<PlayerHitData> hitWindows_;
+	const std::vector<PlayerHitData>* hitWindowsPtr_ = nullptr;
 
 	// 体の部位の攻撃判定
 	std::unique_ptr<ColliderCapsule> bodyHitCollider_;
@@ -206,7 +205,7 @@ protected:
 	int bodyHitWindow_ = -1;
 
 	// フレーム名 -> フレーム番号の検索結果
-	std::map<std::string, int> frameCache_;
+	std::unordered_map<std::string, int> frameCache_;
 
 	void UpdateMoveSE(bool isWalk, bool isRun, float volumeScale = 1.0f);
 

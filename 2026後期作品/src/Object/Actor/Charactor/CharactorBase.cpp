@@ -31,6 +31,7 @@ CharactorBase::CharactorBase(void)
 	isDebug_(false),
 	ActorBase()
 {
+	weaponManager_.reset();
 }
 
 CharactorBase::~CharactorBase(void)
@@ -88,6 +89,7 @@ void CharactorBase::Release(void)
 	if (animController_ != nullptr)
 	{
 		animController_->Release();
+		animController_.reset();
 	}
 
 	ActorBase::Release();

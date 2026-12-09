@@ -544,6 +544,7 @@ void Player::UpdateHitWindow(void)
 	{
 		bodyAttackEnable_ = false;
 		hitMotion_.clear();
+		hitWindowsPtr_ = nullptr;
 		return;
 	}
 
@@ -551,12 +552,12 @@ void Player::UpdateHitWindow(void)
 	if (motion != hitMotion_)
 	{
 		hitMotion_ = motion;
-		hitWindows_ = PlayerDataTable::GetHitWindows(param_.mainWeapon, motion);
+		hitWindowsPtr_ = &PlayerDataTable::GetHitWindows(param_.mainWeapon, motion);
 		bodyHitWindow_ = -1;
 	}
 
 	// 行が無いモーションは、従来どおり（攻撃中ずっと、状態の更新が決めた通りに判定が出る）
-	if (hitWindows_.empty())
+	if (hitWindowsPtr_ == nullptr || hitWindowsPtr_->empty())
 	{
 		bodyAttackEnable_ = false;
 		return;
@@ -564,9 +565,9 @@ void Player::UpdateHitWindow(void)
 
 	// 今のフレームが、どの区間に入っているか（複数あれば最初に見つかったもの）
 	int active = -1;
-	for (int i = 0; i < static_cast<int>(hitWindows_.size()); i++)
+	for (int i = 0; i < static_cast<int>(hitWindowsPtr_->size()); i++)
 	{
-		const PlayerHitData& w = hitWindows_[i];
+		const PlayerHitData& w = (*hitWindowsPtr_)[i];
 		if (motionFrame_ >= w.startFrame && motionFrame_ < w.endFrame)
 		{
 			active = i;
@@ -575,19 +576,18 @@ void Player::UpdateHitWindow(void)
 	}
 
 	// 武器の判定は、区間の間だけ出す（区間の外では、状態の更新が出していても切る）
-	const bool isWeaponHit = (active >= 0 && !hitWindows_[active].isBone);
+	const bool isWeaponHit = (active >= 0 && !(*hitWindowsPtr_)[active].isBone);
 	weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, isWeaponHit);
 
 	// 体の部位の判定は、区間の間だけ、ボーンの位置へ合わせて出す
-	if (active >= 0 && hitWindows_[active].isBone)
+	if (active >= 0 && (*hitWindowsPtr_)[active].isBone)
 	{
-		UpdateBodyCollider(hitWindows_[active], active);
+		UpdateBodyCollider((*hitWindowsPtr_)[active], active);
 	}
 	else
 	{
 		bodyAttackEnable_ = false;
 	}
-
 }
 
 void Player::UpdateBodyCollider(const PlayerHitData& hit, int windowIndex)
@@ -1736,8 +1736,8 @@ bool Player::ChangeMainWeapon(WEAPON_TYPE type)
 
 void Player::InitPost(void)
 {
-	EffekseerEffect::GetInstance()->CreateInstance();
-	EffekseerEffect::GetInstance()->Init();
+	/*EffekseerEffect::GetInstance()->CreateInstance();
+	EffekseerEffect::GetInstance()->Init();*/
 	// 必要なサウンドをロード
 	SoundManager::GetInstance()->LoadSceneSound(LoadScene::GAME);
 

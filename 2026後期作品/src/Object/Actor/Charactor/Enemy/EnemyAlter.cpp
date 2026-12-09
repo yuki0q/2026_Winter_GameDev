@@ -101,8 +101,8 @@ void EnemyAlter::InitAnimation(void)
 
 void EnemyAlter::InitPost(void)
 {
-    EffekseerEffect::GetInstance()->CreateInstance();
-    EffekseerEffect::GetInstance()->Init();
+    /*EffekseerEffect::GetInstance()->CreateInstance();
+    EffekseerEffect::GetInstance()->Init();*/
 
     EnemyBase::InitPost();
     auto* sound = SoundManager::GetInstance();
