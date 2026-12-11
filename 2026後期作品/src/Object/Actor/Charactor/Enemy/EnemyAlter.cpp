@@ -9,7 +9,7 @@
 #include "../../../../Effect/EffekseerEffect.h"
 #include "../Player.h"
 #include "EnemyDataTable.h"
-#include <map>
+#include <unordered_map>
 
 EnemyAlter::EnemyAlter(void)
     : 
@@ -72,7 +72,7 @@ void EnemyAlter::InitAnimation(void)
     animController_ = std::make_shared<AnimationController>(transform_.modelId);
 
         // CSV上の名前と ANIM_TYPE の対応表（新しいアニメを増やす時はここに追記）
-    static const std::map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
+    static const std::unordered_map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
         { "IDLE",         ANIM_TYPE::IDLE },
         { "WALK",         ANIM_TYPE::WALK },
         { "RUN",          ANIM_TYPE::RUN },
@@ -101,9 +101,6 @@ void EnemyAlter::InitAnimation(void)
 
 void EnemyAlter::InitPost(void)
 {
-    /*EffekseerEffect::GetInstance()->CreateInstance();
-    EffekseerEffect::GetInstance()->Init();*/
-
     EnemyBase::InitPost();
     auto* sound = SoundManager::GetInstance();
     if (sound)

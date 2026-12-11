@@ -591,47 +591,41 @@ void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,
     if (needRepath)
     {
         bool gotPath = false;
-        if (waypointGraph_ != nullptr)
-        {
-            std::vector<VECTOR> newPoints;
-            std::vector<std::string> newNodeIds;
-            if (BuildPathWithNodes(*waypointGraph_, currentPos, targetPos, newPoints, newNodeIds))
-            {
-                followPath_ = std::move(newPoints);
-                followPathNodeIds_ = std::move(newNodeIds);
-                followPathIndex_ = 0;
+	if (waypointGraph_ != nullptr)
+	{
+		if (BuildPathWithNodes(*waypointGraph_, currentPos, targetPos, followPath_, followPathNodeIds_))
+		{
+			followPathIndex_ = 0;
 
-                // 先頭ノード(0)をすでに通り過ぎて2番目(1)へ向かう途中なら、0番目をスキップして後戻りを防ぐ
-                if (followPath_.size() >= 2)
-                {
-                    VECTOR toFirst = VSub(followPath_[0], currentPos);
-                    toFirst.y = 0.0f;
-                    VECTOR firstToSecond = VSub(followPath_[1], followPath_[0]);
-                    firstToSecond.y = 0.0f;
+			if (followPath_.size() >= 2)
+			{
+				VECTOR toFirst = VSub(followPath_[0], currentPos);
+				toFirst.y = 0.0f;
+				VECTOR firstToSecond = VSub(followPath_[1], followPath_[0]);
+				firstToSecond.y = 0.0f;
 
-                    if (VDot(toFirst, firstToSecond) < 0.0f)
-                    {
-                        followPathIndex_ = 1;
-                    }
-                }
+				if (VDot(toFirst, firstToSecond) < 0.0f)
+				{
+					followPathIndex_ = 1;
+				}
+			}
 
-                lastPathGoal_ = targetPos;
-                gotPath = true;
-            }
-        }
+			lastPathGoal_ = targetPos;
+			gotPath = true;
+		}
+	}
 
-        // WaypointGraph 未設定、または経路が取れなかった場合は目標へ直接向かうフォールバック
-        if (!gotPath)
-        {
-            followPath_.clear();
-            followPathNodeIds_.clear();
-            followPath_.push_back(targetPos);
-            followPathNodeIds_.push_back("");
-            followPathIndex_ = 0;
-            lastPathGoal_ = targetPos;
-        }
+	if (!gotPath)
+	{
+		followPath_.clear();
+		followPathNodeIds_.clear();
+		followPath_.push_back(targetPos);
+		followPathNodeIds_.emplace_back();
+		followPathIndex_ = 0;
+		lastPathGoal_ = targetPos;
+	}
 
-        repathTimer_ = repathInterval;
+	repathTimer_ = repathInterval;
     }
 
     // 現在のウェイポイント到達判定

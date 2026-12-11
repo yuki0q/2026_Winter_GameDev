@@ -70,6 +70,12 @@ public:
 	// リソースの複製ロード(モデル用)
 	int LoadModelDuplicate(SRC src);
 
+	// 外部アニメーションFBXの事前ロード（同一パスは1回のみ読み込み、Release時に解放）
+	void PreloadAnimationModel(const std::string& path);
+
+	// 事前ロード済みアニメーションFBXの取得（未ロードなら -1）
+	int GetPreloadedAnimationModel(const std::string& path) const;
+
 private:
 
 	// 静的インスタンス
@@ -80,6 +86,9 @@ private:
 
 	// 読み込み済みリソース
 	std::map<SRC, Resource*> loadedMap_;
+
+	// 事前ロードしたアニメーションFBX（パス -> モデルハンドル）
+	std::map<std::string, int> preloadedAnimModels_;
 
 	Resource dummy_;
 

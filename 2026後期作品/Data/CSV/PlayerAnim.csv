@@ -21,13 +21,13 @@ SWORD,SLASH_ATTACK,75,Charactor/Player/ShortSword/flySlash.mv1,XZ
 SWORD,PREV_SLASH_ATTACK,75,Charactor/Player/ShortSword/prevFlySlash.mv1,
 GREAT_SWORD,PARRY,30,Charactor/Player/GreatSword/parry.mv1,
 GREAT_SWORD,PARRYED,20,Charactor/Player/GreatSword/parryed.mv1,
-GREAT_SWORD,PARRY_ATTACK,75,Charactor/Player/GreatSword/parryAttack.mv1,XZ
+GREAT_SWORD,PARRY_ATTACK,55,Charactor/Player/GreatSword/attack_03.mv1,XZ
 GREAT_SWORD,WEAPON_RUN,30,Charactor/Player/GreatSword/run.mv1,
 GREAT_SWORD,UNSHEATHED,30,Charactor/Player/ShortSword/unsheathedSword.mv1,
 GREAT_SWORD,SHEATHING,30,Charactor/Player/ShortSword/sheathingSword.mv1,
 GREAT_SWORD,ATTACK_1,60,Charactor/Player/GreatSword/attack_01.mv1,XZ
 GREAT_SWORD,ATTACK_2,60,Charactor/Player/GreatSword/attack_02.mv1,XZ
-GREAT_SWORD,ATTACK_3,55,Charactor/Player/GreatSword/attack_03.mv1,XZ
+GREAT_SWORD,ATTACK_3,60,Charactor/Player/GreatSword/parryAttack.mv1,XZ
 GREAT_SWORD,DASH_ATTACK,55,Charactor/Player/GreatSword/dashAttack.mv1,XZ
 GREAT_SWORD,SLASH_ATTACK,75,Charactor/Player/GreatSword/slash.mv1,
 GREAT_SWORD,PREV_SLASH_ATTACK,75,Charactor/Player/GreatSword/prevSlash.mv1,

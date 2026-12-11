@@ -21,6 +21,8 @@ public:
 	EnemyWizard(void);
 	virtual ~EnemyWizard(void) override;
 
+	void Release(void) override;
+
 	// 魔法で攻撃する敵は、近接用の攻撃コライダを持たない（魔法は ProjectileManager が判定する）
 	const ColliderBase* GetAttackCollider(void) const override { return nullptr; }
 

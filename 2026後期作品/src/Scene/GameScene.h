@@ -51,6 +51,9 @@ private:
 	std::shared_ptr<ItemManager> itemManager_;
 	std::shared_ptr<ProjectileManager> projectileManager_;
 
+	// ゲームシーン開始時に全敵のモデル・アニメーションFBXを事前読み込みする
+	void PreloadAllEnemyResources(void);
+
 	// 1回の攻撃中にすでにヒットした敵のポインタ（アドレス）を記録するセット
 	std::set<const void*> prevHit_;
 

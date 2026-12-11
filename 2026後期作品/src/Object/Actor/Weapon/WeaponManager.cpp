@@ -1,3 +1,4 @@
+#include <unordered_map>
 #include "../../../Manager/InputManager.h"
 #include "WeaponManager.h"
 
@@ -70,6 +71,7 @@ void WeaponManager::Release(void)
         if (pair.second) pair.second->Release();
     }
     weapons_.clear();
+    weaponModelId_ = -1;
 }
 
 void WeaponManager::SetAttackEnable(WEAPON_SLOT slot, bool isEnable)

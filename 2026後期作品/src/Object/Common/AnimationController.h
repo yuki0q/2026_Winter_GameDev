@@ -1,6 +1,6 @@
 #pragma once
 #include <string>
-#include <map>
+#include <unordered_map>
 
 class AnimationController
 {
@@ -54,7 +54,8 @@ private:
 	int modelId_;
 
 	// 種類別のアニメーションデータ
-	std::map<int, Animation> animations_;
+	std::unordered_map<int, Animation> animations_;
+	std::unordered_map<std::string, int> loadedAnimModels_;
 
 	// 再生中のアニメーション
 	int playType_;

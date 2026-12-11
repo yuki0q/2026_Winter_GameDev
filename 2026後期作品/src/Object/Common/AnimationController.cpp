@@ -1,6 +1,8 @@
 #include <DxLib.h>
 #include "../../Manager/SceneManager.h"
+#include "../../Manager/ResourceManager.h"
 #include "AnimationController.h"
+#include <unordered_map>
 
 AnimationController::AnimationController(int modelId)
 	:
@@ -18,7 +20,19 @@ AnimationController::~AnimationController(void)
 void AnimationController::Add(int type, float speed, const std::string path)
 {
 	Animation animation;
-	animation.model = MV1LoadModel(path.c_str());
+	int preloadedHandle = ResourceManager::GetInstance().GetPreloadedAnimationModel(path);
+	if (preloadedHandle != -1)
+	{
+		animation.model = preloadedHandle;
+	}
+	else
+	{
+		animation.model = MV1LoadModel(path.c_str());
+		if (animation.model != -1)
+		{
+			loadedAnimModels_[path] = animation.model;
+		}
+	}
 	animation.animIndex = -1;
 
 	Add(type, speed, animation);
@@ -108,18 +122,18 @@ void AnimationController::Update(void)
 
 void AnimationController::Release(void)
 {
-
-	// 外部FBXのモデル(アニメーション)解放
-	for (const std::pair<int, Animation>& pair : animations_)
+	// 共有キャッシュに登録された外部FBXモデルをまとめて解放
+	for (const auto& pair : loadedAnimModels_)
 	{
-		if (pair.second.model != -1)
+		if (pair.second != -1)
 		{
-			MV1DeleteModel(pair.second.model);
+			MV1DeleteModel(pair.second);
 		}
 	}
+	loadedAnimModels_.clear();
 
-	// 可変長配列をクリアする
 	animations_.clear();
+	playType_ = -1;
 
 }
 

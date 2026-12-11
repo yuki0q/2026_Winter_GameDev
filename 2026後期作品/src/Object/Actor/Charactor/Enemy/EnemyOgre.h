@@ -26,6 +26,7 @@ class EnemyOgre : public EnemyBase
 	};
 
 public:
+
 	EnemyOgre(void);
 	virtual ~EnemyOgre(void) override;
 

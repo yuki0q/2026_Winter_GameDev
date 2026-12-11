@@ -1,4 +1,5 @@
 #include "WeaponBase.h"
+#include "../../Collider/ColliderCapsule.h"
 
 std::string WeaponTypeToName(WEAPON_TYPE type)
 {
@@ -103,4 +104,15 @@ void WeaponBase::DrawDebug(void)
 void WeaponBase::Release(void)
 {
     collider_.reset();
+    modelHandle_ = -1;
+    weaponModelId_ = -1;
+    attachFrameIndex_ = -1;
+}
+
+void WeaponBase::InitCapsuleCollider(void)
+{
+    VECTOR localTop = { 0.0f, param_.colTopY, 0.0f };   // ïøë§
+    VECTOR localDown = { 0.0f, param_.colDownY, 0.0f }; // ênêÊë§
+    collider_ = std::make_unique<ColliderCapsule>(
+        ColliderBase::TAG::WEAPON, &transform_, localTop, localDown, param_.colRadius);
 }

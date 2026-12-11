@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <unordered_map>
 #include <vector>
 #include <string>
 #include <cmath>
@@ -120,7 +121,7 @@ namespace
 			case 0: outId = SoundID::SE_GREAT_SWORD_DASHATTACK; return true;
 			case 1: outId = SoundID::SE_GREAT_SWORD_ATTACK01;   return true;
 			case 2: outId = SoundID::SE_GREAT_SWORD_ATTACK02;   return true;
-			case 3: outId = SoundID::SE_GREAT_SWORD_ATTACK03;   return true;
+			case 3: outId = SoundID::SE_GREAT_SWORD_PARY_ATTACK;   return true;
 			default: return false;
 			}
 		}
@@ -457,7 +458,6 @@ void Player::UpdateSlash(void)
 
 void Player::UpdateRootMotion(void)
 {
-
 	// 今のアニメーションのルートモーション設定
 	auto it = animRootMotion_.find(currentAnimId_);
 	const int mode = (it != animRootMotion_.end()) ? it->second : 0;
@@ -522,11 +522,18 @@ std::string Player::GetCurrentMotionName(void) const
 	{
 	case STATE::ATTACK:
 		// ダッシュ攻撃(0段) と、コンボ段(1～)
-		return attackStep_ == 0 ? std::string("DASH_ATTACK")
-			: "ATTACK_" + std::to_string(attackStep_);
+		if (attackStep_ == 0)
+		{
+			static const std::string kDashAttack = "DASH_ATTACK";
+			return kDashAttack;
+		}
+		return "ATTACK_" + std::to_string(attackStep_);
 
 	case STATE::PARRYATTACK:
-		return "PARRY_ATTACK";
+	{
+		static const std::string kParryAttack = "PARRY_ATTACK";
+		return kParryAttack;
+	}
 
 	default:
 		// 攻撃中ではない
@@ -592,7 +599,6 @@ void Player::UpdateHitWindow(void)
 
 void Player::UpdateBodyCollider(const PlayerHitData& hit, int windowIndex)
 {
-
 	const int frameA = ResolveModelFrame(hit.boneStart);
 	const int frameB = hit.boneEnd.empty() ? frameA : ResolveModelFrame(hit.boneEnd);
 
@@ -645,7 +651,6 @@ void Player::UpdateBodyCollider(const PlayerHitData& hit, int windowIndex)
 
 int Player::ResolveModelFrame(const std::string& name)
 {
-
 	if (name.empty())
 	{
 		return -1;
@@ -988,7 +993,7 @@ void Player::UpdateIdle(void)
 	}
 
 	// パリィ優先（Spaceキー）
-	if (IsParry)
+	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
 		return;
@@ -1039,7 +1044,7 @@ void Player::UpdateWalk(void)
 		return;
 	}
 
-	if (IsParry)
+	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
 		return;
@@ -1090,7 +1095,7 @@ void Player::UpdateRun(void)
 		return;
 	}
 
-	if (IsParry)
+	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
 		return;
@@ -1136,7 +1141,7 @@ void Player::UpdateAvoid(void)
 	}
 
 	// パリィ優先（Spaceキー）
-	if (IsParry)
+	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
 		return;
@@ -1209,7 +1214,7 @@ void Player::UpdateAttack(void)
 	}
 
 	// 攻撃中もパリィが出せるように
-	if (IsParry)
+	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		attackStep_ = 0;
 		hasComboInput_ = false;
@@ -1579,7 +1584,7 @@ void Player::InitAnimation(void)
 	animController_ = std::make_shared<AnimationController>(transform_.modelId);
 
 	// CSV上の名前と ANIM_TYPE の対応表（新しいアニメを増やす時はここに追記）
-	static const std::map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
+	static const std::unordered_map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
 		{ "IDLE",         ANIM_TYPE::IDLE },
 		{ "WALK",         ANIM_TYPE::WALK },
 		{ "RUN",          ANIM_TYPE::RUN },

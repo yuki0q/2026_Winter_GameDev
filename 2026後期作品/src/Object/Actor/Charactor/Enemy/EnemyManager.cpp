@@ -149,31 +149,25 @@ void EnemyManager::SpawnFromCsv(std::shared_ptr<Player> player)
         EnemyBase::ENEMY_TYPE type;
         if (!EnemyBase::NameToType(spawn.type, type))
         {
-            // 未知の敵種別はスキップ
             continue;
         }
 
-        // 出現条件なし（または START）なら、今すぐ出現
         if (spawn.condition.empty() || spawn.condition == "START")
         {
             SpawnEnemy(type, player, spawn.pos, true);
             continue;
         }
 
-        // 「AFTER_ALTER」のように、指定した種類の敵を全滅させた後に出現
         EnemyBase::ENEMY_TYPE waitType;
         if (spawn.condition.compare(0, AFTER_PREFIX.size(), AFTER_PREFIX) == 0 &&
             EnemyBase::NameToType(spawn.condition.substr(AFTER_PREFIX.size()), waitType))
         {
-            auto enemy = SpawnEnemy(type, player, spawn.pos, false); // 最初は非アクティブ
-            if (enemy)
-            {
-                pendingSpawns_.push_back({ enemy, waitType }); // 生成済みのインスタンスと待機条件を保持
-            }
+            // ロード中にモデル複製・アニメ登録を済ませておき、出現時のフリーズを防ぐ
+            auto standbyEnemy = SpawnEnemy(type, player, spawn.pos, false);
+            pendingSpawns_.push_back({ type, waitType, spawn.pos, standbyEnemy });
             continue;
         }
 
-        // 解釈できない条件は、出現させずに警告だけ出す
         OutputDebugStringA(("[EnemyManager] EnemySpawn.csv の出現条件を解釈できません: "
             + spawn.condition + "\n").c_str());
     }
@@ -239,26 +233,21 @@ void EnemyManager::UpdatePendingSpawns(void)
 
     for (auto it = pendingSpawns_.begin(); it != pendingSpawns_.end();)
     {
-        // 待っている種類の敵が、まだ残っていれば出現しない
         if (!IsTypeAllDead(it->waitType))
         {
             ++it;
             continue;
         }
 
-        // 条件を満たしたので、あらかじめロード・生成しておいたボスを有効化（アクティブに）する！
-        if (it->enemy)
+        std::shared_ptr<EnemyBase> spawned = it->preloadedEnemy;
+        if (spawned)
         {
-            it->enemy->SetActive(true);
-
-            // 非アクティブの間は更新していないので、出現した時点で一度更新しておく
-            // （武器の位置などが反映される前の姿が、1フレーム映らないようにする）
-            it->enemy->Update();
-
-            // シーン側（GameScene）などに「出現したこと」を通知するコールバックがあれば呼ぶ
+            spawned->SetPosition(it->spawnPos);
+            spawned->SetActive(true);
+            spawned->Update();
             if (onEnemyAppear_)
             {
-                onEnemyAppear_(it->enemy);
+                onEnemyAppear_(spawned);
             }
         }
 
@@ -271,7 +260,7 @@ bool EnemyManager::IsTypeAllDead(EnemyBase::ENEMY_TYPE type) const
     // まだ生きている敵がいる
     for (const auto& enemy : enemies_)
     {
-        if (enemy && !enemy->IsDead() && enemy->GetEnemyType() == type)
+        if (enemy && !enemy->IsDead() && enemy->IsActive() && enemy->GetEnemyType() == type)
         {
             return false;
         }
@@ -280,8 +269,7 @@ bool EnemyManager::IsTypeAllDead(EnemyBase::ENEMY_TYPE type) const
     // その種類自身が出現待ちの場合も、全滅とは見なさない
     for (const auto& pending : pendingSpawns_)
     {
-        // pending.enemy が存在し、その敵のタイプが一致するかチェック
-        if (pending.enemy && pending.enemy->GetEnemyType() == type)
+        if (pending.type == type && (!pending.preloadedEnemy || !pending.preloadedEnemy->IsDead()))
         {
             return false;
         }

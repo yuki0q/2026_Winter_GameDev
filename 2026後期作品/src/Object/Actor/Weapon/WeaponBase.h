@@ -46,6 +46,8 @@ public:
 
 protected:
 
+    void InitCapsuleCollider(void);
+
     // weapon_param.csv から読み込んだパラメータ（Init で type_ に対応する行を取得）
     WeaponParam param_;
 

@@ -11,7 +11,7 @@
 #include "EnemyDataTable.h"
 #include "../../Weapon/WeaponManager.h"
 #include "../../Weapon/WeaponAxe.h"
-#include <map>
+#include <unordered_map>
 
 EnemyOgre::EnemyOgre(void)
     :
@@ -27,14 +27,22 @@ EnemyOgre::~EnemyOgre(void)
 
 void EnemyOgre::Release(void)
 {
-    // 武器(コライダ含む)を解放してから、斧のモデルを削除
-    EnemyBase::Release();
+    // 武器と武器マネージャーを先に解放してから、斧のモデルを削除
+    if (weaponManager_)
+    {
+        weaponManager_->Release();
+        weaponManager_.reset();
+    }
 
     if (axeHandle_ != -1)
     {
         MV1DeleteModel(axeHandle_);
         axeHandle_ = -1;
     }
+
+    player_.reset();
+
+    EnemyBase::Release();
 }
 
 const ColliderBase* EnemyOgre::GetAttackCollider(void) const
@@ -147,7 +155,7 @@ void EnemyOgre::InitAnimation(void)
     animController_ = std::make_shared<AnimationController>(transform_.modelId);
 
     // CSV上の名前と ANIM_TYPE の対応表（新しいアニメを増やす時はここに追記）
-    static const std::map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
+    static const std::unordered_map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
         { "IDLE",         ANIM_TYPE::IDLE },
         { "WALK",         ANIM_TYPE::WALK },
         { "RUN",          ANIM_TYPE::RUN },
@@ -178,9 +186,6 @@ void EnemyOgre::InitAnimation(void)
 
 void EnemyOgre::InitPost(void)
 {
-    EffekseerEffect::GetInstance()->CreateInstance();
-    EffekseerEffect::GetInstance()->Init();
-
     EnemyBase::InitPost();
 
     auto* sound = SoundManager::GetInstance();

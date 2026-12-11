@@ -684,59 +684,84 @@ void Camera::SetBeforeDrawFollow(void)
 	// 衝突判定
 	Collision();
 
-	if (isCollision_)
-	{
-		// カメラ位置の補間
-		transform_.pos =
-			AsoUtility::Lerp(prePos_, transform_.pos, LERP_RATE_MOVE);
-	}
+	//if (isCollision_)
+	//{
+	//	// カメラ位置の補間
+	//	transform_.pos =
+	//		AsoUtility::Lerp(prePos_, transform_.pos, LERP_RATE_MOVE);
+	//}
 
 }
 
 void Camera::Collision(void)
 {
-	// プレイヤーのルートフレーム
-	VECTOR start = MV1GetFramePosition(followTransform_->modelId, 1);
-	isCollision_ = false;
+	if (followTransform_ == nullptr)
+	{
+		return;
+	}
+
+	// プレイヤーの腰?胸付近を始点にする
+	VECTOR start = VAdd(followTransform_->pos, VGet(0.0f, 100.0f, 0.0f));
+	if (followTransform_->modelId != -1)
+	{
+		VECTOR rootPos = MV1GetFramePosition(followTransform_->modelId, 1);
+		if (VSize(rootPos) > 0.001f)
+		{
+			start = VAdd(rootPos, VGet(0.0f, 80.0f, 0.0f));
+		}
+	}
+
+	const float pushBackMargin = 20.0f; // 壁面から手前に離す距離（VIEW_NEAR より大きめに設定）
 
 	for (const auto& hitCol : hitColliders_)
 	{
-		// モデル以外は処理を飛ばす
-		if (hitCol->GetShape() != ColliderBase::SHAPE::MODEL) continue;
-
-		// 派生クラスへキャスト
-		const ColliderModel* colliderModel =
-			dynamic_cast<const ColliderModel*>(hitCol);
-
-		if (colliderModel == nullptr) continue;
-
-		auto hitPoly = colliderModel->GetNearestHitPolyLine(start, transform_.pos, false, true);
-
-		if (!hitPoly.HitFlag)
+		if (hitCol == nullptr || hitCol->GetShape() != ColliderBase::SHAPE::MODEL)
 		{
-			isCollision_ = true;
-
-			// 衝突していなければ次のコライダへ
 			continue;
 		}
 
-		// カメラ位置から注視点への方向
-		VECTOR dirToTarget = VNorm(VSub(targetPos_, transform_.pos));
+		const ColliderModel* colliderModel =
+			dynamic_cast<const ColliderModel*>(hitCol);
+		if (colliderModel == nullptr)
+		{
+			continue;
+		}
 
-		// 衝突点の少し手前にカメラを置く
-		transform_.pos =
-			VAdd(hitPoly.HitPosition, VScale(dirToTarget, COLLISION_BACK_DIS));
+		auto hitPoly = colliderModel->GetNearestHitPolyLine(start, transform_.pos, false, true);
+		if (!hitPoly.HitFlag)
+		{
+			continue;
+		}
 
-		// カメラ位置の球体コライダ
-		int typeSphere = static_cast<int>(COLLIDER_TYPE::SPHERE);
+		// ヒット点からプレイヤー（start）側へ戻す
+		VECTOR toStart = VSub(start, hitPoly.HitPosition);
+		float distToHit = VSize(toStart);
+		if (distToHit > 0.0001f)
+		{
+			VECTOR dirToStart = VScale(toStart, 1.0f / distToHit);
+			float backDist = pushBackMargin;
+			if (backDist > distToHit * 0.85f)
+			{
+				backDist = distToHit * 0.85f;
+			}
 
-		// 球体コライダが無ければ処理を抜ける
-		if (ownColliders_.count(typeSphere) == 0) continue;
+			VECTOR clampedPos = VAdd(hitPoly.HitPosition, VScale(dirToStart, backDist));
 
-		if (ownColliders_.at(typeSphere) == nullptr) return;
+			// 戻した位置でもさらに壁に当たっていないか再チェック
+			auto reHit = colliderModel->GetNearestHitPolyLine(start, clampedPos, false, true);
+			if (reHit.HitFlag)
+			{
+				VECTOR reToStart = VSub(start, reHit.HitPosition);
+				float reLen = VSize(reToStart);
+				if (reLen > 0.0001f)
+				{
+					clampedPos = VAdd(reHit.HitPosition,
+						VScale(VScale(reToStart, 1.0f / reLen), std::min(pushBackMargin, reLen * 0.5f)));
+				}
+			}
 
-		transform_.pos = ownColliders_.at(typeSphere)->
-			GetPosPushBackAlongNormal(hitPoly, CNT_TRY_COLLISION_CAMERA, COLLISION_BACK_DIS);
+			transform_.pos = clampedPos;
+		}
 	}
 }
 

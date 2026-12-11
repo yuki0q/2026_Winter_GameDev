@@ -62,11 +62,13 @@ private:
     // 魔法を発射する時の通知先（生成した敵にも設定する）
     EnemyBase::FireMagicCallback onFireMagic_;
 
-    // 出現条件待ちの敵（waitType の敵がすべて倒されたら、type の敵が pos に出現する）
+    // 出現条件待ちの敵
     struct PendingSpawn
     {
-        std::shared_ptr<EnemyBase> enemy; // 生成して待機させておく敵
-        EnemyBase::ENEMY_TYPE waitType;   // この種類の敵が全滅するのを待つ
+        EnemyBase::ENEMY_TYPE type;
+        EnemyBase::ENEMY_TYPE waitType;
+        VECTOR spawnPos;
+        std::shared_ptr<EnemyBase> preloadedEnemy;
     };
     std::vector<PendingSpawn> pendingSpawns_;
 

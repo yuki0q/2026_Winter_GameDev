@@ -1,6 +1,6 @@
 #pragma once
 #include <DxLib.h>
-#include <map>
+#include <unordered_map>
 #include <string>
 #include <memory>
 #include "../../Common/Transform.h"
@@ -45,7 +45,7 @@ public:
 private:
 
     int weaponModelId_;
-    std::map<WEAPON_SLOT, std::shared_ptr<WeaponBase>> weapons_;
+    std::unordered_map<WEAPON_SLOT, std::shared_ptr<WeaponBase>> weapons_;
 
     void UpdateDebug(void);
     bool isDebug_;

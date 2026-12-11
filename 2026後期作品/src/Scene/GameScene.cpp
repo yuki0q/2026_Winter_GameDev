@@ -13,6 +13,7 @@
 #include "../Object/Actor/Charactor/Enemy/EnemyManager.h"
 #include "../Object/Actor/Charactor/Enemy/EnemyAlter.h"
 #include "../Object/Actor/Charactor/Enemy/EnemyOgre.h"
+#include "../Object/Actor/Charactor/Enemy/EnemyDataTable.h"
 #include "../Object/Actor/Weapon/WeaponManager.h"
 #include "../Object/Actor/Item/ItemManager.h"
 #include "../Object/Actor/Item/ItemHpPotion.h"
@@ -64,6 +65,9 @@ void GameScene::Init(void)
 {
 	EffekseerEffect::GetInstance()->CreateInstance();
 	EffekseerEffect::GetInstance()->Init();
+
+	// ゲーム開始時に全敵リソースを事前読み込み
+	PreloadAllEnemyResources();
 
 	player_ = std::make_shared<Player>();
 	player_->Init();
@@ -760,4 +764,72 @@ std::shared_ptr<EnemyBase> GameScene::GetNearestEnemy(float maxDistance)
 		}
 	}
 	return nearestEnemy;
+}
+
+void GameScene::PreloadAllEnemyResources(void)
+{
+	EnemyDataTable::Load();
+
+	auto& resMng = ResourceManager::GetInstance();
+	std::set<std::string> targetTypes;
+
+	// 実際にスポーン予定がある敵種別だけを収集
+	for (const auto& spawn : EnemyDataTable::GetSpawns())
+	{
+		if (!spawn.type.empty())
+		{
+			targetTypes.insert(spawn.type);
+		}
+	}
+
+	for (const auto& typeName : targetTypes)
+	{
+		if (typeName != "OGRE")
+		{
+			continue;
+		}
+
+		resMng.Load(ResourceManager::SRC::MDL_OGRE);
+		resMng.Load(ResourceManager::SRC::MDL_AXE);
+
+		// 該当する敵種別のアニメーションFBXだけを事前ロード
+		for (const auto& anim : EnemyDataTable::GetAnims(typeName))
+		{
+			if (!anim.path.empty())
+			{
+				resMng.PreloadAnimationModel(Application::PATH_MODEL + anim.path);
+			}
+		}
+	}
+
+	//// 全敵が使用するモデルを事前ロード
+	//static const ResourceManager::SRC ENEMY_MODELS[] = {
+	//	ResourceManager::SRC::MDL_ALTER,
+	//	ResourceManager::SRC::MDL_WIZARD,
+	//	ResourceManager::SRC::MDL_OGRE,
+	//	ResourceManager::SRC::MDL_AXE,
+	//};
+
+	//for (auto src : ENEMY_MODELS)
+	//{
+	//	resMng.Load(src);
+	//}
+
+	//// 各敵種別のアニメーションFBXを事前ロード
+	//static const char* ENEMY_TYPES[] = {
+	//	"ALTER",
+	//	"WIZARD",
+	//	"OGRE",
+	//};
+
+	//for (const char* typeName : ENEMY_TYPES)
+	//{
+	//	for (const auto& anim : EnemyDataTable::GetAnims(typeName))
+	//	{
+	//		if (!anim.path.empty())
+	//		{
+	//			resMng.PreloadAnimationModel(Application::PATH_MODEL + anim.path);
+	//		}
+	//	}
+	//}
 }

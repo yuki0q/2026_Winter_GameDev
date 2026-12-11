@@ -164,11 +164,13 @@ void Resource::Release(void)
 			MV1DeleteModel(handleId_);
 			handleId_ = -1;
 		}
-		for (auto id : duplicateModelIds_)
+		for (size_t i = 0; i < duplicateModelIds_.size(); ++i)
 		{
+			int id = duplicateModelIds_[i];
 			if (id != -1)
 			{
 				MV1DeleteModel(id);
+				duplicateModelIds_[i] = -1;
 			}
 		}
 		duplicateModelIds_.clear();

@@ -162,6 +162,15 @@ void ResourceManager::Release(void)
 		}
 	}
 	loadedMap_.clear();
+
+	for (auto& pair : preloadedAnimModels_)
+	{
+		if (pair.second != -1)
+		{
+			MV1DeleteModel(pair.second);
+		}
+	}
+	preloadedAnimModels_.clear();
 }
 
 void ResourceManager::Destroy(void)
@@ -230,5 +239,30 @@ Resource& ResourceManager::_Load(SRC src)
 	loadedMap_[src] = rPair->second;
 
 	return *rPair->second;
+}
 
+void ResourceManager::PreloadAnimationModel(const std::string& path)
+{
+	if (path.empty())
+	{
+		return;
+	}
+
+	if (preloadedAnimModels_.find(path) != preloadedAnimModels_.end())
+	{
+		return;
+	}
+
+	int handle = MV1LoadModel(path.c_str());
+	preloadedAnimModels_[path] = handle;
+}
+
+int ResourceManager::GetPreloadedAnimationModel(const std::string& path) const
+{
+	auto it = preloadedAnimModels_.find(path);
+	if (it == preloadedAnimModels_.end())
+	{
+		return -1;
+	}
+	return it->second;
 }
