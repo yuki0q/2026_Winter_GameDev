@@ -46,6 +46,27 @@ namespace
 		while (diff < -DX_PI_F) { diff += DX_TWO_PI_F; }
 		return fabsf(diff);
 	}
+
+	float Clamp01(float v)
+	{
+		if (v < 0.0f) return 0.0f;
+		if (v > 1.0f) return 1.0f;
+		return v;
+	}
+
+	// 0.0～1.0 の入力を滑らかなS字カーブ（SmoothStep）に変換
+	float SmoothStep01(float t)
+	{
+		t = Clamp01(t);
+		return t * t * (3.0f - 2.0f * t);
+	}
+
+	// deltaTime に応じた滑らかな追従係数（k が大きいほど速く寄る）
+	float SmoothFactor(float speed, float dt)
+	{
+		if (dt <= 0.0f) return 0.0f;
+		return 1.0f - expf(-speed * dt);
+	}
 }
 
 Camera::Camera(void)
@@ -304,59 +325,60 @@ void Camera::UpdateEvent(void)
 		return;
 	}
 
-	// マウスは中央に戻し続ける（演出後に溜まった移動量で、カメラが急に回らないようにする）
+	const float dt = sceMng_.GetDeltaTime();
 	DiscardMouseMove();
 
-	// 時間で終わる演出は、経過したら元の向きへ戻す段階へ
-	// （ヒットストップなどでゲームが止まっても、カメラの時間は実時間で進む）
 	if (eventMode_ == EVENT_MODE::SHOT && currentShot_.hold >= 0.0f)
 	{
-		shotTimer_ += sceMng_.GetDeltaTime();
+		shotTimer_ += dt;
 		if (shotTimer_ >= currentShot_.hold)
 		{
 			BeginReturn();
 		}
 	}
-	
+
 	float targetX = 0.0f;
 	float targetDist = 0.0f;
-	float rate = 0.0f;
+	float blendParam = 0.15f;
 
 	if (eventMode_ == EVENT_MODE::SHOT)
 	{
-		// 開始時のプレイヤーの向きから、yaw だけ回り込んだ位置へ寄せる
-		float targetY = shotBaseYaw_ + currentShot_.yaw;
+		const float targetY = shotBaseYaw_ + currentShot_.yaw;
 		targetX = currentShot_.pitch;
 		targetDist = currentShot_.dist;
-		rate = currentShot_.blendIn;
 
-		angles_.y = LerpAngle(angles_.y, targetY, rate);
+		// blendIn を基準に滑らかな補間係数へ変換（0.0～1.0 想定の値でも扱いやすくする）
+		const float easedIn = SmoothStep01(Clamp01(currentShot_.blendIn * 3.0f));
+		const float speedIn = 4.0f + easedIn * 14.0f;
+		const float factor = SmoothFactor(speedIn, dt);
+
+		angles_.y = LerpAngle(angles_.y, targetY, factor);
+		angles_.x += (targetX - angles_.x) * factor;
+		followDist_ += (targetDist - followDist_) * factor;
 	}
-	else
+	else if (eventMode_ == EVENT_MODE::RETURNING)
 	{
-		// 演出前の向き・距離へ戻す
-		// 向きは、戻り始めに決めた目標の角度へ向かう（右回り・左回りの指定を守るため、毎フレームは近道を選び直さない）
 		targetX = savedAngles_.x;
 		targetDist = savedFollowDist_;
-		rate = currentShot_.blendOut;
 
-		angles_.y += (returnTargetY_ - angles_.y) * rate;
+		const float easedOut = SmoothStep01(Clamp01(currentShot_.blendOut * 3.0f));
+		const float speedOut = 3.5f + easedOut * 12.0f;
+		const float factor = SmoothFactor(speedOut, dt);
+
+		angles_.y += (returnTargetY_ - angles_.y) * factor;
+		angles_.x += (targetX - angles_.x) * factor;
+		followDist_ += (targetDist - followDist_) * factor;
+
+		// 戻りきったら、元の値にそろえて通常のカメラ操作へ
+		if (AngleDiffAbs(angles_.y, savedAngles_.y) < EVENT_END_EPSILON_RAD &&
+			fabsf(angles_.x - savedAngles_.x) < EVENT_END_EPSILON_RAD &&
+			fabsf(followDist_ - savedFollowDist_) < EVENT_END_EPSILON_DIST)
+		{
+			angles_ = savedAngles_;
+			followDist_ = savedFollowDist_;
+			eventMode_ = EVENT_MODE::NONE;
+		}
 	}
-
-	angles_.x += (targetX - angles_.x) * rate;
-	followDist_ += (targetDist - followDist_) * rate;
-
-	// 戻りきったら、元の値にそろえて通常のカメラ操作へ
-	if (eventMode_ == EVENT_MODE::RETURNING &&
-		AngleDiffAbs(angles_.y, savedAngles_.y) < EVENT_END_EPSILON_RAD &&
-		fabsf(angles_.x - savedAngles_.x) < EVENT_END_EPSILON_RAD &&
-		fabsf(followDist_ - savedFollowDist_) < EVENT_END_EPSILON_DIST)
-	{
-		angles_ = savedAngles_;
-		followDist_ = savedFollowDist_;
-		eventMode_ = EVENT_MODE::NONE;
-	}
-
 }
 
 void Camera::DiscardMouseMove(void)

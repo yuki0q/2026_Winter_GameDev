@@ -54,6 +54,13 @@ void EffekseerEffect::Init(void)
 		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
 	}
 
+	effHit_ = LoadEffekseerEffect(
+			(Application::PATH_EFFECT + "hit.efkefc").c_str());
+
+	if (effHit_ == -1) {
+		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
+	}
+
 }
 
 void EffekseerEffect::Update(void)
@@ -101,6 +108,19 @@ int EffekseerEffect::UltSlashEffect(const VECTOR& pos, const VECTOR& scl, const 
 	if (effUltSlash_ == -1) return -1;
 
 	int handle = PlayEffekseer3DEffect(effUltSlash_);
+	if (handle == -1) return -1;
+
+	SetScalePlayingEffekseer3DEffect(handle, scl.x, scl.y, scl.z);
+	SetPosPlayingEffekseer3DEffect(handle, pos.x, pos.y, pos.z);
+	SetRotationPlayingEffekseer3DEffect(handle, rot.x, rot.y, rot.z);
+	return handle;
+}
+
+int EffekseerEffect::HitEffect(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot)
+{
+	if (effHit_ == -1) return -1;
+
+	int handle = PlayEffekseer3DEffect(effHit_);
 	if (handle == -1) return -1;
 
 	SetScalePlayingEffekseer3DEffect(handle, scl.x, scl.y, scl.z);

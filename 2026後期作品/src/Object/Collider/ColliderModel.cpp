@@ -89,54 +89,42 @@ MV1_COLL_RESULT_POLY ColliderModel::GetNearestHitPolyLine(const VECTOR& start,
 {
 	MV1_COLL_RESULT_POLY ret = MV1_COLL_RESULT_POLY();
 
-	// コピー生成
-	Transform tmpTransform = *follow_;
-	ColliderModel tmpModel = *this;
-	//tmpModel.SetFollow(&tmpTransform);
+	if (follow_ == nullptr || follow_->modelId == -1)
+	{
+		return ret;
+	}
 
 	auto hits = MV1CollCheck_LineDim(
-		tmpModel.GetFollow()->modelId,
+		follow_->modelId,
 		-1,
 		start,
 		end
 	);
 
-	// 追従対象に一番近い衝突点を探す
-	bool isCollision_ = false;
 	double minDist = DBL_MAX;
 
 	for (int i = 0; i < hits.HitNum; i++)
 	{
 		const auto& hit = hits.Dim[i];
 
-		// 除外フレームは無視する
-		/*if (isExclude && IsExcludeFrame(hit.FrameIndex))
-		{
-			continue;
-		}*/
-
-		// 対象フレーム以外は無視する
-		if (isTarget && !IsTargetFrame(hit.FrameIndex))
+		if (isExclude && IsExcludeFrame(hit.FrameIndex))
 		{
 			continue;
 		}
 
+		if (isTarget && !targetFrameIds_.empty() && !IsTargetFrame(hit.FrameIndex))
+		{
+			continue;
+		}
 
-		// 衝突判定
-		isCollision_ = true;
-
-		// 距離判定
 		double dist = AsoUtility::Distance(start, hit.HitPosition);
-
 		if (dist < minDist)
 		{
-			// 追従対象に一番近い衝突点を優先
 			minDist = dist;
 			ret = hit;
 		}
 	}
 
-	// 検出した地面ポリゴン情報の後始末
 	MV1CollResultPolyDimTerminate(hits);
 
 	return ret;

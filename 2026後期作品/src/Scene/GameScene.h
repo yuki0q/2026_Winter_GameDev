@@ -60,7 +60,9 @@ private:
 	// UŒ‚”»’è‚Ì‘O‰ñó‘Ô‚ğ•Û‚µ‚Ä‚¨‚­ƒtƒ‰ƒO
 	bool prevAttackHit_;
 
-	int shadowMapHandle_;
+	//int shadowMapHandle_;
+	int stageShadowMapHandle_;
+	int dynamicShadowMapHandle_;
 
 	int image3;
 	int image2;

@@ -83,8 +83,10 @@ void EnemyWizard::InitAnimation(void)
 			continue;
 		}
 
-		animController_->Add(static_cast<int>(it->second), anim.speed,
+		const int animId = static_cast<int>(it->second);
+		animController_->Add(animId, anim.speed,
 			Application::PATH_MODEL + anim.path);
+		animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
 	}
 
 	animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);

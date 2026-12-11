@@ -207,6 +207,8 @@ protected:
 	// フレーム名 -> フレーム番号の検索結果
 	std::unordered_map<std::string, int> frameCache_;
 
+	void SyncShieldWithMainWeapon(void);
+
 	void UpdateMoveSE(bool isWalk, bool isRun, float volumeScale = 1.0f);
 
 	// 更新系

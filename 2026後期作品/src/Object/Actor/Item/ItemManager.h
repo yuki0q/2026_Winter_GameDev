@@ -60,6 +60,11 @@ public:
     // アイテム入手メッセージの描画
     void DrawPickupMessages(void) const;
 
+    // 指定範囲内の生存中のアイテムのみ描画する
+    void DrawInRange(const VECTOR& center, float range) const;
+    // 範囲内にアイテムがあるか判定する
+    bool HasItemInRange(const VECTOR& center, float range) const;
+
 private:
 
     std::vector<std::shared_ptr<ItemBase>> items_;

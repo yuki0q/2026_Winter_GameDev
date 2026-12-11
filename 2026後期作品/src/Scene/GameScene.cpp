@@ -35,11 +35,32 @@ namespace
 
 	// プレイヤーを中心とした範囲の広さ
 	const float SHADOWMAP_RANGE = 800.0f;
+
+	// 2つのカプセルコライダがヒットしたおおよその位置を求める
+	VECTOR CalcCapsuleHitPos(const ColliderCapsule* attackerCol, const ColliderCapsule* defenderCol)
+	{
+		if (attackerCol && defenderCol)
+		{
+			VECTOR a = attackerCol->GetCenter();
+			VECTOR b = defenderCol->GetCenter();
+			return VScale(VAdd(a, b), 0.5f);
+		}
+		if (defenderCol)
+		{
+			return defenderCol->GetCenter();
+		}
+		if (attackerCol)
+		{
+			return attackerCol->GetCenter();
+		}
+		return { 0.0f, 0.0f, 0.0f };
+	}
 }
 
 GameScene::GameScene(void)
 	:
-	shadowMapHandle_(0),
+	stageShadowMapHandle_(0),
+	dynamicShadowMapHandle_(0),
 	SceneBase(),
 	image3(0),
 	image2(0),
@@ -161,11 +182,26 @@ void GameScene::Init(void)
 	camera->AddHitCollider(stageCollider);
 
 	// シャドウマップハンドルの作成
-	shadowMapHandle_ = MakeShadowMap(1024, 1024);
-	SetShadowMapLightDirection(shadowMapHandle_, SceneManager::LIGHT_DIRECTION);
+	stageShadowMapHandle_ = MakeShadowMap(2048, 2048);
+	SetShadowMapLightDirection(stageShadowMapHandle_, SceneManager::LIGHT_DIRECTION);
 
-	SetShadowMapDrawArea(shadowMapHandle_, VGet(-5000.0f, -70.0f, -6000.0f), 
-		VGet(6000.0f, 1500.0f, 8000.0f));
+	SetShadowMapDrawArea(stageShadowMapHandle_,
+		VGet(-8000.0f, -500.0f, -8000.0f),
+		VGet(8000.0f, 2000.0f, 8000.0f));
+
+	if (stage_ != nullptr)
+	{
+		ShadowMap_DrawSetup(stageShadowMapHandle_);
+		stage_->Draw();
+		ShadowMap_DrawEnd();
+	}
+
+	// 動的キャラ用シャドウマップ（プレイヤー周辺に追従）
+	dynamicShadowMapHandle_ = MakeShadowMap(1024, 1024);
+	SetShadowMapLightDirection(dynamicShadowMapHandle_, SceneManager::LIGHT_DIRECTION);
+	SetShadowMapDrawArea(dynamicShadowMapHandle_,
+		VGet(-SHADOWMAP_RANGE, -200.0f, -SHADOWMAP_RANGE),
+		VGet(SHADOWMAP_RANGE, 1000.0f, SHADOWMAP_RANGE));
 
 	// 必要なサウンドをロード
 	SoundManager::GetInstance()->LoadSceneSound(LoadScene::GAME);
@@ -318,31 +354,40 @@ void GameScene::Draw(void)
 		VECTOR minPos = VGet(playerPos.x - SHADOWMAP_RANGE, playerPos.y - 200.0f, playerPos.z - SHADOWMAP_RANGE);
 		VECTOR maxPos = VGet(playerPos.x + SHADOWMAP_RANGE, playerPos.y + 1000.0f, playerPos.z + SHADOWMAP_RANGE);
 
-		SetShadowMapDrawArea(shadowMapHandle_, minPos, maxPos);
+		// シャドウマップへの描画の準備
+		// 動くオブジェクトのシャドウマップのみ毎フレーム更新
+		SetShadowMapDrawArea(dynamicShadowMapHandle_, minPos, maxPos);
+
+		ShadowMap_DrawSetup(dynamicShadowMapHandle_);
+		player_->Draw();
+		if (enemyManager_) enemyManager_->DrawInRange(playerPos, SHADOWMAP_RANGE);
+		if (itemManager_) itemManager_->DrawInRange(playerPos, SHADOWMAP_RANGE);
+		// シャドウマップへの描画を終了
+		ShadowMap_DrawEnd();
 	}
 
-	// シャドウマップへの描画の準備
-	ShadowMap_DrawSetup(shadowMapHandle_);
-
-	stage_->Draw();
-	player_->Draw();
-	enemyManager_->Draw();
-	itemManager_->Draw();
-
-	// シャドウマップへの描画を終了
-	ShadowMap_DrawEnd();
+	//// シャドウマップへの描画の準備
+	//// 動くオブジェクトのシャドウマップのみ毎フレーム更新
+	//ShadowMap_DrawSetup(dynamicShadowMapHandle_);
+	//if (player_) player_->Draw();
+	//if (enemyManager_) enemyManager_->Draw();
+	//if (itemManager_) itemManager_->Draw();
+	//// シャドウマップへの描画を終了
+	//ShadowMap_DrawEnd();
 	
-	// 描画に使用するシャドウマップを設定
-	SetUseShadowMap(0, shadowMapHandle_);
+	// 複数スロットにシャドウマップをセットして全体に影を付ける
+	SetUseShadowMap(0, stageShadowMapHandle_);
+	SetUseShadowMap(1, dynamicShadowMapHandle_);
 
-	stage_->Draw();
-	player_->Draw();
-	enemyManager_->Draw();
-	projectileManager_->Draw();
-	itemManager_->Draw();
+	if (stage_) stage_->Draw();
+	if (player_) player_->Draw();
+	if (enemyManager_) enemyManager_->Draw();
+	if (projectileManager_) projectileManager_->Draw();
+	if (itemManager_) itemManager_->Draw();
 
-	// 描画に使用するシャドウマップの設定を解除
+	// シャドウマップの設定を解除
 	SetUseShadowMap(0, -1);
+	SetUseShadowMap(1, -1);
 
 	// 3Dの奥行き判定を一時的に無効化する
 	SetUseZBuffer3D(FALSE);
@@ -376,7 +421,17 @@ void GameScene::Release(void)
 		gameUI_.reset();
 	}
 
-	DeleteShadowMap(shadowMapHandle_);
+	if (stageShadowMapHandle_ != -1)
+	{
+		DeleteShadowMap(stageShadowMapHandle_);
+		stageShadowMapHandle_ = -1;
+	}
+
+	if (dynamicShadowMapHandle_ != -1)
+	{
+		DeleteShadowMap(dynamicShadowMapHandle_);
+		dynamicShadowMapHandle_ = -1;
+	}
 
 	stage_->Release();
 	player_->Release();
@@ -485,13 +540,18 @@ void GameScene::CollisionWeaponToEnemy(void)
 		enemy->OnDamage(damage, player_->GetTransform().pos);
 		player_->AddUltGage(damage);
 
+		const VECTOR hitPos = CalcCapsuleHitPos(weaponCapsule, enemyCapsule);
+		enemy->OnDamage(damage, player_->GetTransform().pos);
+		player_->AddUltGage(damage);
+
+		if (auto* eff = EffekseerEffect::GetInstance())
+		{
+			eff->HitEffect(hitPos, { 15.0f, 15.0f, 15.0f }, { 0.0f, 0.0f, 0.0f });
+		}
+
 	}
 	// 次のフレームのために、今フレームの接触状態を「前フレームの履歴」として保存する
 	prevHit_ = currentHitEnemies;
-
-	
-	
-
 }
 
 void GameScene::CollisionEnemyToPlayer(void)
@@ -523,6 +583,15 @@ void GameScene::CollisionEnemyToPlayer(void)
 			player_->OnDamage(enemy->CalcAttackDamage(), enemy->GetTransform().pos);
 
 			player_->AddUltGage(enemy->CalcAttackDamage());
+
+			const VECTOR hitPos = CalcCapsuleHitPos(enemyAttackCapsule, playerCapsule);
+			player_->OnDamage(enemy->CalcAttackDamage(), enemy->GetTransform().pos);
+			player_->AddUltGage(enemy->CalcAttackDamage());
+
+			if (auto* eff = EffekseerEffect::GetInstance())
+			{
+				eff->HitEffect(hitPos, { 15.0f, 15.0f, 15.0f }, { 0.0f, 0.0f, 0.0f });
+			}
 		
 	}
 	// 状態を更新
@@ -801,35 +870,4 @@ void GameScene::PreloadAllEnemyResources(void)
 			}
 		}
 	}
-
-	//// 全敵が使用するモデルを事前ロード
-	//static const ResourceManager::SRC ENEMY_MODELS[] = {
-	//	ResourceManager::SRC::MDL_ALTER,
-	//	ResourceManager::SRC::MDL_WIZARD,
-	//	ResourceManager::SRC::MDL_OGRE,
-	//	ResourceManager::SRC::MDL_AXE,
-	//};
-
-	//for (auto src : ENEMY_MODELS)
-	//{
-	//	resMng.Load(src);
-	//}
-
-	//// 各敵種別のアニメーションFBXを事前ロード
-	//static const char* ENEMY_TYPES[] = {
-	//	"ALTER",
-	//	"WIZARD",
-	//	"OGRE",
-	//};
-
-	//for (const char* typeName : ENEMY_TYPES)
-	//{
-	//	for (const auto& anim : EnemyDataTable::GetAnims(typeName))
-	//	{
-	//		if (!anim.path.empty())
-	//		{
-	//			resMng.PreloadAnimationModel(Application::PATH_MODEL + anim.path);
-	//		}
-	//	}
-	//}
 }

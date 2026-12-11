@@ -161,8 +161,10 @@ void EnemyOgre::InitAnimation(void)
         { "RUN",          ANIM_TYPE::RUN },
         { "PREV_ATTACK",  ANIM_TYPE::PREV_ATTACK_01 },
         { "PREV_ATTACK_02",  ANIM_TYPE::PREV_ATTACK_02 },
+        { "PREV_ATTACK_03",  ANIM_TYPE::PREV_ATTACK_03 },
         { "ATTACK_1",     ANIM_TYPE::ATTACK_1 },
         { "ATTACK_2",     ANIM_TYPE::ATTACK_2 },
+        { "ATTACK_3",     ANIM_TYPE::ATTACK_3 },
         { "DISCOVERY",    ANIM_TYPE::DISCOVERY },
         { "DAMAGE_SMALL", ANIM_TYPE::DAMAGE_SMALL },
         { "DIE",          ANIM_TYPE::DIE },
@@ -177,11 +179,13 @@ void EnemyOgre::InitAnimation(void)
             continue;
         }
 
-        animController_->Add(static_cast<int>(it->second), anim.speed,
+        const int animId = static_cast<int>(it->second);
+        animController_->Add(animId, anim.speed,
             Application::PATH_MODEL + anim.path);
+        animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
     }
 
-    animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+    PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
 }
 
 void EnemyOgre::InitPost(void)
@@ -203,29 +207,29 @@ void EnemyOgre::ChangeState(STATE state)
     switch (currentState_)
     {
     case STATE::IDLE:
-        animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
         break;
     case STATE::DISCOVERY:
-        animController_->Play(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
         break;
     case STATE::DAMAGE:
-        animController_->Play(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
         break;
     case STATE::WALK:
-        animController_->Play(static_cast<int>(ANIM_TYPE::WALK), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::WALK), true);
         break;
     case STATE::RUN:
-        animController_->Play(static_cast<int>(ANIM_TYPE::RUN), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::RUN), true);
         break;
     case STATE::PREV_ATTACK:
         attackStartFrameIndex_ = param_.attackStartFrame;
         attackEndFrameIndex_ = param_.attackEndFrame;
 
-        attackPattern_ = GetRand(1);
+        attackPattern_ = GetRand(2);
 
         // 取得した座標にエフェクトを発生させる
         EffekseerEffect::GetInstance()->AttackLightEffect(
@@ -234,27 +238,36 @@ void EnemyOgre::ChangeState(STATE state)
         
         if (attackPattern_ == 0)
         {
-            animController_->Play(static_cast<int>(ANIM_TYPE::PREV_ATTACK_01), false);
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_01), false);
         }
-        else
+        else if(attackPattern_ == 1)
         {
-            animController_->Play(static_cast<int>(ANIM_TYPE::PREV_ATTACK_02), false);
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_02), false);
+        }
+        else if(attackPattern_ == 2)
+        {
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_03), false);
         }
         break;
     case STATE::ATTACK:
         if (attackPattern_ == 0)
         {
             attackMotion_ = "ATTACK_1";
-            animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
         }
-        else
+        else if (attackPattern_ == 1)
         {
             attackMotion_ = "ATTACK_2";
-            animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_2), false);
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_2), false);
+        }
+        else if (attackPattern_ == 2)
+        {
+            attackMotion_ = "ATTACK_3";
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_3), false);
         }
         break;
     case STATE::DIE:
-        animController_->Play(static_cast<int>(ANIM_TYPE::DIE), false);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DIE), false);
         break;
     case STATE::END:
         break;

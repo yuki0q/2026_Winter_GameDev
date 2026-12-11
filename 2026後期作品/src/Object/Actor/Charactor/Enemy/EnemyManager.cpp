@@ -107,6 +107,37 @@ void EnemyManager::SetOnEnemyFireMagic(EnemyBase::FireMagicCallback callback)
     }
 }
 
+void EnemyManager::DrawInRange(const VECTOR& center, float range) const
+{
+    const float rangeSq = range * range;
+    for (const auto& enemy : enemies_)
+    {
+        if (!enemy || enemy->IsDead() || !enemy->IsActive()) continue;
+
+        VECTOR diff = VSub(enemy->GetTransform().pos, center);
+        if (VDot(diff, diff) <= rangeSq)
+        {
+            enemy->Draw();
+        }
+    }
+}
+
+bool EnemyManager::HasActiveEnemyInRange(const VECTOR& center, float range) const
+{
+    const float rangeSq = range * range;
+    for (const auto& enemy : enemies_)
+    {
+        if (!enemy || enemy->IsDead() || !enemy->IsActive()) continue;
+
+        VECTOR diff = VSub(enemy->GetTransform().pos, center);
+        if (VDot(diff, diff) <= rangeSq)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool EnemyManager::IsAllEnemyDead(void) const
 {
     // oŒ»ðŒ‘Ò‚¿‚Ì“G‚ª‚¢‚éŠÔ‚ÍA‘S–Å‚Æ‚ÍŒ©‚È‚³‚È‚¢

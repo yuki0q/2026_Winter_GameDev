@@ -701,3 +701,34 @@ void ItemManager::DrawBag(void) const
 
     SetFontSize(prevFontSize);
 }
+
+void ItemManager::DrawInRange(const VECTOR& center, float range) const
+{
+    const float rangeSq = range * range;
+    for (const auto& item : items_)
+    {
+        if (!item || !item->IsCollected()) continue; // Žæ“¾Ï‚ÝE”ñ•\Ž¦”»’è‚ÍŽÀ‘•‚É‡‚í‚¹‚Ä’²®
+
+        VECTOR diff = VSub(item->GetTransform().pos, center);
+        if (VDot(diff, diff) <= rangeSq)
+        {
+            item->Draw();
+        }
+    }
+}
+
+bool ItemManager::HasItemInRange(const VECTOR& center, float range) const
+{
+    const float rangeSq = range * range;
+    for (const auto& item : items_)
+    {
+        if (!item || !item->IsCollected()) continue;
+
+        VECTOR diff = VSub(item->GetTransform().pos, center);
+        if (VDot(diff, diff) <= rangeSq)
+        {
+            return true;
+        }
+    }
+    return false;
+}

@@ -12,6 +12,7 @@ class EnemyOgre : public EnemyBase
 		FAST_RUN,		// ‘–‚èŽn‚ß
 		PREV_ATTACK_01,	// UŒ‚‘O
 		PREV_ATTACK_02,	// UŒ‚‘O
+		PREV_ATTACK_03,	// UŒ‚‘O
 		ATTACK_1,		// UŒ‚‚P
 		ATTACK_2,		// UŒ‚‚Q
 		ATTACK_3,		// UŒ‚‚R

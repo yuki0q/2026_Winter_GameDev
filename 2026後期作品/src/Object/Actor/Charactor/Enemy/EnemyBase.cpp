@@ -3,6 +3,7 @@
 #include "../../../Collider/ColliderCapsule.h"
 #include "../../../Collider/ColliderModel.h"
 #include "../../../../Manager/SoundManager.h"
+#include "../../../../Manager/SceneManager.h"
 #include "../../Weapon/WeaponManager.h"
 #include "../Player.h"
 #include "EnemyBase.h"
@@ -193,6 +194,14 @@ void EnemyBase::UpdateProcessPost(void)
 {
     if (isDead_ || !isActive_) return;
 
+    auto speedIt = animSpeeds_.find(currentAnimId_);
+    if (speedIt != animSpeeds_.end())
+    {
+        motionFrame_ += scnMng_.GetDeltaTime() * speedIt->second;
+    }
+
+    UpdateRootMotion();
+
     // アニメーション更新後に、武器をボーン(フレーム)の位置へ追従させる
     if (weaponManager_)
     {
@@ -208,9 +217,16 @@ void EnemyBase::UpdateProcessPost(void)
 
     const bool isWalk = (currentState_ == STATE::WALK);
     const bool isRun = (currentState_ == STATE::RUN);
-    const float volScale = CalcDistanceVolumeScale(transform_.pos, player_->GetTransform().pos);
 
-    UpdateMoveSE(isWalk, isRun, volScale);
+    if (player_)
+    {
+        const float volScale = CalcDistanceVolumeScale(transform_.pos, player_->GetTransform().pos);
+        UpdateMoveSE(isWalk, isRun, volScale);
+    }
+    else
+    {
+        UpdateMoveSE(false, false, 0.0f);
+    }
 }
 
 void EnemyBase::UpdateAttackCollider(void)
@@ -573,6 +589,13 @@ float EnemyBase::CalcDistanceVolumeScale(const VECTOR& selfPos, const VECTOR& pl
 void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,
     float repathInterval, float arrivalMarginRadius)
 {
+    if (speed <= 0.0f)
+    {
+        moveDir_ = AsoUtility::VECTOR_ZERO;
+        movePow_ = AsoUtility::VECTOR_ZERO;
+        return;
+    }
+
     const VECTOR currentPos = transform_.pos;
 
     VECTOR goalDiff = VSub(targetPos, lastPathGoal_);
@@ -591,41 +614,45 @@ void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,
     if (needRepath)
     {
         bool gotPath = false;
-	if (waypointGraph_ != nullptr)
-	{
-		if (BuildPathWithNodes(*waypointGraph_, currentPos, targetPos, followPath_, followPathNodeIds_))
-		{
-			followPathIndex_ = 0;
+        if (waypointGraph_ != nullptr)
+        {
+            std::vector<VECTOR> newPoints;
+            std::vector<std::string> newNodeIds;
+            if (BuildPathWithNodes(*waypointGraph_, currentPos, targetPos, newPoints, newNodeIds) && !newPoints.empty())
+            {
+                followPath_ = std::move(newPoints);
+                followPathNodeIds_ = std::move(newNodeIds);
+                followPathIndex_ = 0;
 
-			if (followPath_.size() >= 2)
-			{
-				VECTOR toFirst = VSub(followPath_[0], currentPos);
-				toFirst.y = 0.0f;
-				VECTOR firstToSecond = VSub(followPath_[1], followPath_[0]);
-				firstToSecond.y = 0.0f;
+                if (followPath_.size() >= 2)
+                {
+                    VECTOR toFirst = VSub(followPath_[0], currentPos);
+                    toFirst.y = 0.0f;
+                    VECTOR firstToSecond = VSub(followPath_[1], followPath_[0]);
+                    firstToSecond.y = 0.0f;
 
-				if (VDot(toFirst, firstToSecond) < 0.0f)
-				{
-					followPathIndex_ = 1;
-				}
-			}
+                    if (VDot(toFirst, firstToSecond) < 0.0f)
+                    {
+                        followPathIndex_ = 1;
+                    }
+                }
+                lastPathGoal_ = targetPos;
+                gotPath = true;
+            }
+        }
 
-			lastPathGoal_ = targetPos;
-			gotPath = true;
-		}
-	}
+        if (!gotPath)
+        {
+            followPath_.clear();
+            followPathNodeIds_.clear();
+            followPath_.push_back(targetPos);
+            followPathNodeIds_.emplace_back();
+            followPathIndex_ = 0;
+            lastPathGoal_ = targetPos;
+        }
 
-	if (!gotPath)
-	{
-		followPath_.clear();
-		followPathNodeIds_.clear();
-		followPath_.push_back(targetPos);
-		followPathNodeIds_.emplace_back();
-		followPathIndex_ = 0;
-		lastPathGoal_ = targetPos;
-	}
-
-	repathTimer_ = repathInterval;
+        const float safeInterval = (repathInterval > 0.0f) ? repathInterval : 15.0f;
+        repathTimer_ = safeInterval;
     }
 
     // 現在のウェイポイント到達判定
@@ -635,9 +662,9 @@ void EnemyBase::UpdatePathFollow(const VECTOR& targetPos, float speed,
     while (followPathIndex_ < followPath_.size())
     {
         const VECTOR& wpPos = followPath_[followPathIndex_];
-        const std::string& nodeId = (followPathIndex_ < followPathNodeIds_.size())
+        const std::string nodeId = (followPathIndex_ < followPathNodeIds_.size())
             ? followPathNodeIds_[followPathIndex_]
-            : "";
+            : std::string();
 
         bool arrived = false;
         if (waypointGraph_ != nullptr && !nodeId.empty())
@@ -697,4 +724,119 @@ void EnemyBase::ClearFollowPath(void)
     followPathNodeIds_.clear();
     followPathIndex_ = 0;
     repathTimer_ = 0.0f;
+}
+
+int EnemyBase::ParseRootMotion(const std::string& str)
+{
+    std::string upper = str;
+    for (auto& c : upper)
+    {
+        if (c >= 'a' && c <= 'z')
+        {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+
+    if (upper == "XZ") { return 1; }
+    if (upper == "XYZ") { return 2; }
+    return 0;
+}
+
+int EnemyBase::ResolveEnemyRootFrame(void) const
+{
+    if (transform_.modelId == -1)
+    {
+        return -1;
+    }
+
+    // 敵モデル側のルートボーン名（Mixamoなら Hips 等）に合わせて必要なら調整
+    static const char* kCandidates[] = { "mixamorig:Hips", "Hips", "Root", "root" };
+    for (const char* name : kCandidates)
+    {
+        int idx = MV1SearchFrame(transform_.modelId, name);
+        if (idx >= 0)
+        {
+            return idx;
+        }
+    }
+
+    // 見つからない場合はルート周辺フレーム（1）をフォールバック
+    return (MV1GetFrameNum(transform_.modelId) > 1) ? 1 : 0;
+}
+
+void EnemyBase::UpdateRootMotion(void)
+{
+    if (!animController_ || transform_.modelId == -1)
+    {
+        return;
+    }
+
+    const int playType = animController_->GetPlayType();
+   /* if (playType != lastObservedAnimType_)
+    {
+        lastObservedAnimType_ = playType;
+        ++animPlaySerial_;
+    }*/
+
+    auto it = animRootMotion_.find(playType);
+    const int mode = (it != animRootMotion_.end()) ? it->second : 0;
+
+    if (mode == 0)
+    {
+        rootMotionSerial_ = -1;
+        return;
+    }
+
+    const int rootFrame = ResolveEnemyRootFrame();
+    if (rootFrame < 0)
+    {
+        return;
+    }
+
+    const MATRIX modelMat = MV1GetMatrix(transform_.modelId);
+    const VECTOR rootNow = VTransform(
+        MV1GetFramePosition(transform_.modelId, rootFrame), MInverse(modelMat));
+
+    if (rootMotionSerial_ != animPlaySerial_)
+    {
+        rootMotionSerial_ = animPlaySerial_;
+        rootRef_ = rootNow;
+        rootPrev_ = rootNow;
+        return;
+    }
+
+   // 前フレームからの移動量と、再生開始からの移動量（どちらもモデル空間）
+	VECTOR delta = VSub(rootNow, rootPrev_);
+	VECTOR offset = VSub(rootNow, rootRef_);
+	rootPrev_ = rootNow;
+
+	// XZ だけの場合は、上下の動きは座標に反映せず、アニメーションの見た目のままにする
+	if (mode == 1)
+	{
+		delta.y = 0.0f;
+		offset.y = 0.0f;
+	}
+
+	// キャラクターの座標を、ルートボーンが動いた分だけ移動する
+	//    （モデルの向き・拡大を反映したワールドでの移動量にする）
+	transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
+	transform_.Update();
+
+	// 見た目のモデルは、ルートボーンが動いた分だけ元へ戻す
+	//    （そのままだと、アニメーションの移動と座標の移動が二重にかかってしまう）
+	MV1SetMatrix(transform_.modelId,
+		MMult(MGetTranslate(VScale(offset, -1.0f)), MV1GetMatrix(transform_.modelId)));
+}
+
+void EnemyBase::PlayEnemyAnim(int animId, bool isLoop)
+{
+    if (!animController_)
+    {
+        return;
+    }
+
+    currentAnimId_ = animId;
+    motionFrame_ = 0.0f;
+    ++animPlaySerial_;
+    animController_->Play(animId, isLoop);
 }

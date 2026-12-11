@@ -191,6 +191,10 @@ void EnemyDataTable::LoadAnim(void)
 		a.name = r[1];
 		a.speed = CsvLoader::ToFloat(r[2], 30.0f);
 		a.path = r[3];
+		if (r.size() >= 5)
+		{
+			a.rootMotion = r[4];
+		}
 
 		anims_[r[0]].push_back(a);
 	}

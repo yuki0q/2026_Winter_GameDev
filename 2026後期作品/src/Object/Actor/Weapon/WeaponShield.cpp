@@ -3,7 +3,7 @@
 
 WeaponShield::WeaponShield(void)
 {
-    type_ = WEAPON_TYPE::SWORD;
+    type_ = WEAPON_TYPE::SHIELD;
 }
 
 WeaponShield::~WeaponShield(void)

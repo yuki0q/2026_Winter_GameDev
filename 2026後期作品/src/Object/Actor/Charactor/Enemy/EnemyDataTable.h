@@ -32,6 +32,7 @@ struct EnemyAnimData
 	std::string name;	// 「IDLE」などの名前（enumとの対応はキャラクター側で行う）
 	float speed = 30.0f;
 	std::string path;	// PATH_MODEL からの相対パス
+	std::string rootMotion;
 };
 
 // スポーン（EnemySpawn.csv）

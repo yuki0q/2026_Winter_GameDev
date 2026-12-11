@@ -49,6 +49,11 @@ public:
     // oŒ»ğŒ‘Ò‚¿‚Ì“G‚ª‚Ü‚¾c‚Á‚Ä‚¢‚é‚©
     bool HasPendingSpawn(void) const { return !pendingSpawns_.empty(); }
 
+    // w’è”ÍˆÍ“à‚Ì¶‘¶’†‚Ì“G‚Ì‚İ•`‰æ‚·‚é
+    void DrawInRange(const VECTOR& center, float range) const;
+    // ”ÍˆÍ“à‚É“G‚ª‚¢‚é‚©”»’è‚·‚é
+    bool HasActiveEnemyInRange(const VECTOR& center, float range) const;
+
 private:
 
     std::vector<std::shared_ptr<EnemyBase>> enemies_;

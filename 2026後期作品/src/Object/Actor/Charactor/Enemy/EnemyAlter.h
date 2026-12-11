@@ -12,6 +12,8 @@ class EnemyAlter : public EnemyBase
 		FAST_RUN,
 		JUMP,
 		PREV_ATTACK,// UŒ‚‘O
+		PREV_ATTACK_2,// UŒ‚‘O
+		PREV_ATTACK_3,// UŒ‚‘O
 		ATTACK_1,	// UŒ‚‚P
 		ATTACK_2,	// UŒ‚‚Q
 		ATTACK_3,	// UŒ‚‚R

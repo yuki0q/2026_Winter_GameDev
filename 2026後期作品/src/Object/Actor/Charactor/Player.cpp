@@ -1429,6 +1429,36 @@ void Player::DelayRotate(void)
 	CharactorBase::DelayRotate();
 }
 
+void Player::SyncShieldWithMainWeapon(void)
+{
+	if (!weaponManager_)
+	{
+		return;
+	}
+
+	if (mainWeaponType_ == WEAPON_TYPE::SWORD)
+	{
+		if (subHandle_ == -1)
+		{
+			subHandle_ = LoadWeaponModel(WEAPON_TYPE::SHIELD);
+		}
+
+		const auto& currentLeft = weaponManager_->GetWeapon(WEAPON_SLOT::LEFT_HAND);
+		if (!currentLeft || currentLeft->GetType() != WEAPON_TYPE::SHIELD)
+		{
+			EquipFromTable(WEAPON_TYPE::SHIELD, subHandle_);
+		}
+	}
+	else
+	{
+		const auto& currentLeft = weaponManager_->GetWeapon(WEAPON_SLOT::LEFT_HAND);
+		if (currentLeft && currentLeft->GetType() == WEAPON_TYPE::SHIELD)
+		{
+			weaponManager_->UnequipWeapon(WEAPON_SLOT::LEFT_HAND);
+		}
+	}
+}
+
 void Player::UpdateMoveSE(bool isWalk, bool isRun, float volumeScale)
 {
 	auto* sound = SoundManager::GetInstance();
@@ -1537,6 +1567,8 @@ void Player::InitTransform(void)
 	// メイン武器・サブ武器を装備（装着位置などは weapon_param.csv）
 	EquipFromTable(mainWeaponType_, mainHandle_);
 	EquipFromTable(subWeaponType_, subHandle_);
+
+	SyncShieldWithMainWeapon();
 }
 
 void Player::EquipFromTable(WEAPON_TYPE type, int modelHandle)
@@ -1722,6 +1754,8 @@ bool Player::ChangeMainWeapon(WEAPON_TYPE type)
 
 	// モデル・攻撃判定・取り付け位置は weapon_param.csv の値で装備する
 	EquipFromTable(type, mainHandle_);
+
+	SyncShieldWithMainWeapon();
 
 	// 持ち替えた直後に、武器を手の位置へ合わせておく（バッグを開いている間は更新されないため）
 	weaponManager_->Update();

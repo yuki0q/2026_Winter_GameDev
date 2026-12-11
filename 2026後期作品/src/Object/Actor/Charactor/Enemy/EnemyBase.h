@@ -193,6 +193,31 @@ protected:
     // 攻撃用コライダの更新関数
     void UpdateAttackCollider(void);
 
+    // アニメーション番号ごとのルートモーション設定（0: なし, 1: XZのみ, 2: XYZ）
+    std::unordered_map<int, int> animRootMotion_;
+
+    // アニメーション再生の切り替わり検出と、ルートボーン基準位置
+    int lastObservedAnimType_ = -1;
+    int animPlaySerial_ = 0;
+    int rootMotionSerial_ = -1;
+    VECTOR rootRef_ = { 0.0f, 0.0f, 0.0f };
+    VECTOR rootPrev_ = { 0.0f, 0.0f, 0.0f };
+
+    // anim.rootMotion 文字列を 0 / 1 / 2 に変換
+    static int ParseRootMotion(const std::string& str);
+
+    // 敵モデルのルートボーン（ヒップ等）のフレーム番号を解決
+    int ResolveEnemyRootFrame(void) const;
+
+    // アニメーション更新後にルートボーン移動量を transform_.pos へ反映
+    void UpdateRootMotion(void);
+
+    int currentAnimId_ = -1;
+    float motionFrame_ = 0.0f;
+    std::unordered_map<int, float> animSpeeds_;
+
+    void PlayEnemyAnim(int animId, bool isLoop = true);
+
     // 現在の攻撃モーション名（EnemyAttack.csv の motion 列と同じ名前）
     // 攻撃が複数ある敵は、ChangeState(ATTACK) でどの攻撃を出すか決める時にここへ設定する
     std::string attackMotion_ = "ATTACK_1";
@@ -214,7 +239,7 @@ protected:
     // 基準方向の初期化フラグ
     bool isInitBaseForward_;
 
-    // 選択された攻撃パターン（0: ATTACK_1系, 1: ATTACK_2系）
+    // 選択された攻撃パターン
     int attackPattern_;
 
     int walkSeHandle_ = -1;

@@ -77,7 +77,11 @@ void EnemyAlter::InitAnimation(void)
         { "WALK",         ANIM_TYPE::WALK },
         { "RUN",          ANIM_TYPE::RUN },
         { "PREV_ATTACK",  ANIM_TYPE::PREV_ATTACK },
+        { "PREV_ATTACK_02",  ANIM_TYPE::PREV_ATTACK_2 },
+        { "PREV_ATTACK_03",  ANIM_TYPE::PREV_ATTACK_3 },
         { "ATTACK_1",     ANIM_TYPE::ATTACK_1 },
+        { "ATTACK_2",     ANIM_TYPE::ATTACK_2 },
+        { "ATTACK_3",     ANIM_TYPE::ATTACK_3 },
         { "DISCOVERY",    ANIM_TYPE::DISCOVERY },
         { "DAMAGE_SMALL", ANIM_TYPE::DAMAGE_SMALL },
         { "DIE",          ANIM_TYPE::DIE },
@@ -92,11 +96,13 @@ void EnemyAlter::InitAnimation(void)
             continue;
         }
 
-        animController_->Add(static_cast<int>(it->second), anim.speed,
+        const int animId = static_cast<int>(it->second);
+        animController_->Add(animId, anim.speed,
             Application::PATH_MODEL + anim.path);
+        animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
     }
 
-    animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+    PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
 }
 
 void EnemyAlter::InitPost(void)
@@ -117,39 +123,67 @@ void EnemyAlter::ChangeState(STATE state)
 	switch (currentState_)
 	{
 	case STATE::IDLE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
 		break;
 	case STATE::DISCOVERY:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
 		break;
 	case STATE::DAMAGE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
 		break;
 	case STATE::WALK:
         walkTimer_ = 0.0f;
-		animController_->Play(static_cast<int>(ANIM_TYPE::WALK), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::WALK), true);
 		break;
 	case STATE::RUN:
-		animController_->Play(static_cast<int>(ANIM_TYPE::RUN), true);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::RUN), true);
 		break;
 	case STATE::PREV_ATTACK:
         attackStartFrameIndex_ = param_.attackStartFrame;
         attackEndFrameIndex_ = param_.attackEndFrame;
+
+        attackPattern_ = GetRand(2);
+
         // 取得した座標にエフェクトを発生させる
         EffekseerEffect::GetInstance()->AttackLightEffect(
             MV1GetFramePosition(transform_.modelId, attackEndFrameIndex_),
             { 10.0f,10.0f,10.0f }, AsoUtility::VECTOR_ZERO);
-		animController_->Play(static_cast<int>(ANIM_TYPE::PREV_ATTACK), false);
+        if (attackPattern_ == 0)
+        {
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK), false);
+        }
+        else if (attackPattern_ == 1)
+        {
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_2), false);
+        }
+        else if (attackPattern_ == 2)
+        {
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_3), false);
+        }
 		break;
 	case STATE::ATTACK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+        if (attackPattern_ == 0)
+        {
+            attackMotion_ = "ATTACK_1";
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+        }
+        else if (attackPattern_ == 1)
+        {
+            attackMotion_ = "ATTACK_2";
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_2), false);
+        }
+        else if (attackPattern_ == 2)
+        {
+            attackMotion_ = "ATTACK_3";
+            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_3), false);
+        }
 		break;
 	case STATE::DIE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DIE), false);
+        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DIE), false);
 		break;
 	case STATE::END:
 		break;
