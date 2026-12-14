@@ -3,6 +3,7 @@
 #include "PlayerDataTable.h"
 #include "../Weapon/WeaponBase.h"
 #include <unordered_map>
+#include <unordered_set>
 #include <memory>
 #include <string>
 #include <vector>
@@ -165,6 +166,31 @@ protected:
 
 	// アニメーション番号ごとの再生速度（player_anim.csv の speed）
 	std::unordered_map<int, float> animSpeeds_;
+
+	// アニメーションの登録（同じファイルを何度も読み込まないための管理）
+	// ・registeredAnimIds_ : 実際に読み込んで登録したアニメ番号
+	// ・animAlias_         : 同じファイル・同じ設定の別番号を、最初に登録した番号へ読み替える表
+	// ・animFileToId_      : ファイル（と設定）から、登録した番号を引く表
+	std::unordered_set<int> registeredAnimIds_;
+	std::unordered_map<int, int> animAlias_;
+	std::unordered_map<std::string, int> animFileToId_;
+
+	// 登録済みの武器（武器専用のアニメは、その武器を装備する時に1回だけ登録する）
+	std::unordered_set<int> registeredWeapons_;
+	bool isCommonAnimRegistered_ = false;
+
+	// アニメーション1件を登録する（同じファイル・設定のものが登録済みなら、読み込まずに読み替えだけ登録）
+	void RegisterAnim(int id, const PlayerAnimData& anim);
+
+	// 全武器共通のアニメーションを登録する（1回だけ）
+	void RegisterCommonAnims(void);
+
+	// 指定した武器専用のアニメーションを登録する（共通と同じ内容のものは登録しない。1回だけ）
+	void RegisterWeaponAnims(WEAPON_TYPE type);
+
+	// 再生するアニメーションの番号を決める（武器専用 → 読み替え → 共通 の順に探す）
+	int ResolveAnimId(ANIM_TYPE type) const;
+
 	// ルートモーション：アニメーションでルートボーン（ヒップなど）が移動した分だけ、キャラクターの座標も移動させる
 	// アニメーション番号ごとの設定（0: なし  1: 水平方向(XZ)だけ  2: 上下も含めて(XYZ)）
 	std::unordered_map<int, int> animRootMotion_;

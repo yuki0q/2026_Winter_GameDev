@@ -4,17 +4,17 @@
 class EnemyWizard : public EnemyBase
 {
 	// アニメーション
-	enum class ANIM_TYPE
-	{
-		IDLE,			// 待機
-		WALK,			// 歩く（距離を取る時）
-		RUN,			// 走る（近づく時）
-		PREV_ATTACK,	// 魔法の準備
-		ATTACK_1,		// 魔法の発射
-		DISCOVERY,		// 追跡対象の発見
-		DAMAGE_SMALL,	// 少量のダメージ
-		DIE				// 死亡
-	};
+	//enum class ANIM_TYPE
+	//{
+	//	IDLE,			// 待機
+	//	WALK,			// 歩く（距離を取る時）
+	//	RUN,			// 走る（近づく時）
+	//	PREV_ATTACK,	// 魔法の準備
+	//	ATTACK_1,		// 魔法の発射
+	//	DISCOVERY,		// 追跡対象の発見
+	//	DAMAGE_SMALL,	// 少量のダメージ
+	//	DIE				// 死亡
+	//};
 
 public:
 

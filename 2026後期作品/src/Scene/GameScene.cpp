@@ -21,6 +21,7 @@
 #include "../Object/Actor/Projectile/ProjectileManager.h"
 #include "../Application.h"
 #include "../Effect/EffekseerEffect.h"
+#include "../Utility/MemoryProbe.h"
 #include "GameScene.h"
 
 namespace
@@ -212,6 +213,11 @@ void GameScene::Init(void)
 
 	gameUI_ = std::make_unique<UIGame>(player_, enemyManager_);
 	gameUI_->Init();
+
+	/*MEM_LOG("after DxLib_Init");
+	MEM_LOG("after Stage");
+	MEM_LOG("after Player");
+	MEM_LOG("after Enemies");*/
 }
 
 void GameScene::Update(void)

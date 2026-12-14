@@ -164,6 +164,10 @@ void EnemyDataTable::LoadParam(void)
 		p.capsuleTopY = CsvLoader::ToFloat(r[14], p.capsuleTopY);
 		p.capsuleDownY = CsvLoader::ToFloat(r[15], p.capsuleDownY);
 		p.capsuleRadius = CsvLoader::ToFloat(r[16], p.capsuleRadius);
+		if (r.size() >= 18)
+		{
+			p.rootBone = r[17];
+		}
 
 		params_[r[0]] = p;
 	}

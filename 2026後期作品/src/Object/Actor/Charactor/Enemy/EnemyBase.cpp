@@ -750,6 +750,30 @@ int EnemyBase::ResolveEnemyRootFrame(void) const
     }
 
     // 敵モデル側のルートボーン名（Mixamoなら Hips 等）に合わせて必要なら調整
+    // EnemyParam.csv の rootBone が指定されていれば優先解決（数字ならフレーム番号、文字列ならフレーム名）
+    if (!param_.rootBone.empty())
+    {
+        bool isNumber = true;
+        for (char c : param_.rootBone)
+        {
+            if (!std::isdigit(static_cast<unsigned char>(c)))
+            {
+                isNumber = false;
+                break;
+            }
+        }
+
+        int idx = isNumber
+            ? std::atoi(param_.rootBone.c_str())
+            : MV1SearchFrame(transform_.modelId, param_.rootBone.c_str());
+
+        if (idx >= 0 && idx < MV1GetFrameNum(transform_.modelId))
+        {
+            return idx;
+        }
+    }
+
+    // 指定が無い・見つからない場合のフォールバック候補
     static const char* kCandidates[] = { "mixamorig:Hips", "Hips", "Root", "root" };
     for (const char* name : kCandidates)
     {
@@ -760,32 +784,39 @@ int EnemyBase::ResolveEnemyRootFrame(void) const
         }
     }
 
-    // 見つからない場合はルート周辺フレーム（1）をフォールバック
     return (MV1GetFrameNum(transform_.modelId) > 1) ? 1 : 0;
 }
 
 void EnemyBase::UpdateRootMotion(void)
 {
-    if (!animController_ || transform_.modelId == -1)
+   /* if (!animController_ || transform_.modelId == -1 || currentAnimId_ < 0)
     {
         return;
-    }
-
-    const int playType = animController_->GetPlayType();
-   /* if (playType != lastObservedAnimType_)
-    {
-        lastObservedAnimType_ = playType;
-        ++animPlaySerial_;
     }*/
 
-    auto it = animRootMotion_.find(playType);
+    // 今のアニメーションのルートモーション設定
+    auto it = animRootMotion_.find(currentAnimId_);
     const int mode = (it != animRootMotion_.end()) ? it->second : 0;
 
+    // ルートモーションを使わないアニメーションでは何もしない
     if (mode == 0)
     {
         rootMotionSerial_ = -1;
         return;
     }
+
+    /*auto it = animRootMotion_.find(currentAnimId_);
+    const int mode = (it != animRootMotion_.end()) ? it->second : 0;
+
+    if (mode == 0)
+    {
+        if (rootMotionSerial_ != -1)
+        {
+            rootMotionSerial_ = -1;
+            transform_.Update();
+        }
+        return;
+    }*/
 
     const int rootFrame = ResolveEnemyRootFrame();
     if (rootFrame < 0)
@@ -802,6 +833,7 @@ void EnemyBase::UpdateRootMotion(void)
         rootMotionSerial_ = animPlaySerial_;
         rootRef_ = rootNow;
         rootPrev_ = rootNow;
+        transform_.Update();
         return;
     }
 
@@ -828,15 +860,28 @@ void EnemyBase::UpdateRootMotion(void)
 		MMult(MGetTranslate(VScale(offset, -1.0f)), MV1GetMatrix(transform_.modelId)));
 }
 
-void EnemyBase::PlayEnemyAnim(int animId, bool isLoop)
+void EnemyBase::PlayAnim(ANIM_TYPE type)
 {
     if (!animController_)
     {
         return;
     }
 
-    currentAnimId_ = animId;
+    currentAnimId_ = static_cast<int>(type);
     motionFrame_ = 0.0f;
     ++animPlaySerial_;
-    animController_->Play(animId, isLoop);
+    animController_->Play(currentAnimId_);
+}
+
+void EnemyBase::PlayAnim(ANIM_TYPE type, bool isLoop)
+{
+    if (!animController_)
+    {
+        return;
+    }
+
+    currentAnimId_ = static_cast<int>(type);
+    motionFrame_ = 0.0f;
+    ++animPlaySerial_;
+    animController_->Play(currentAnimId_, isLoop);
 }

@@ -25,6 +25,28 @@ public:
         MAX
     };
 
+    enum class ANIM_TYPE
+    {
+        IDLE,			// 待機
+        WALK,			// 歩く
+        RUN,			// 走る
+        FAST_RUN,		// 走り始め
+        PREV_ATTACK_01,	// 攻撃前
+        PREV_ATTACK_02,	// 攻撃前
+        PREV_ATTACK_03,	// 攻撃前
+        ATTACK_1,		// 攻撃１
+        ATTACK_2,		// 攻撃２
+        ATTACK_3,		// 攻撃３
+        ATTACK_4,		// 攻撃４
+        DASHATTACK,		// ダッシュ攻撃
+        AVOID,			// 回避
+        DISCOVERY,		// 追跡対象の発見
+        LOSS,			// 追跡対象の喪失
+        DAMAGE_SMALL,	// 少量のダメージ
+        DIE				// 死亡
+        //MAX,
+    };
+
     // 状態
     enum class STATE
     {
@@ -193,9 +215,6 @@ protected:
     // 攻撃用コライダの更新関数
     void UpdateAttackCollider(void);
 
-    // アニメーション番号ごとのルートモーション設定（0: なし, 1: XZのみ, 2: XYZ）
-    std::unordered_map<int, int> animRootMotion_;
-
     // アニメーション再生の切り替わり検出と、ルートボーン基準位置
     int lastObservedAnimType_ = -1;
     int animPlaySerial_ = 0;
@@ -212,12 +231,16 @@ protected:
     // アニメーション更新後にルートボーン移動量を transform_.pos へ反映
     void UpdateRootMotion(void);
 
+    // アニメーション再生（Player::PlayAnim と同じインターフェース）
+    void PlayAnim(ANIM_TYPE type);
+    void PlayAnim(ANIM_TYPE type, bool isLoop);
+
     int currentAnimId_ = -1;
     float motionFrame_ = 0.0f;
     std::unordered_map<int, float> animSpeeds_;
-
-    void PlayEnemyAnim(int animId, bool isLoop = true);
-
+    // アニメーション番号ごとのルートモーション設定（0: なし, 1: XZのみ, 2: XYZ）
+    std::unordered_map<int, int> animRootMotion_;
+   
     // 現在の攻撃モーション名（EnemyAttack.csv の motion 列と同じ名前）
     // 攻撃が複数ある敵は、ChangeState(ATTACK) でどの攻撃を出すか決める時にここへ設定する
     std::string attackMotion_ = "ATTACK_1";

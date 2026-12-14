@@ -24,6 +24,7 @@ struct EnemyParam
 	float capsuleTopY = 180.0f;
 	float capsuleDownY = 40.0f;
 	float capsuleRadius = 35.0f;
+	std::string rootBone = "mixamorig:Hips";	// ルートモーションで使うルートボーン（モデルのフレーム名または番号）
 };
 
 // アニメーション（EnemyAnim.csv）

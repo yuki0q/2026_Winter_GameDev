@@ -49,6 +49,11 @@ void AnimationController::AddInFbx(int type, float speed, int animIndex)
 
 void AnimationController::Play(int type, bool isLoop)
 {
+	auto it = animations_.find(type);
+	if (it == animations_.end())
+	{
+		return;
+	}
 
 	if (playType_ == type)
 	{

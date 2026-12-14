@@ -156,6 +156,7 @@
     <ClInclude Include="src\Object\Actor\Weapon\WeaponBase.h" />
     <ClInclude Include="src\Object\Actor\UI\UIGame.h" />
     <ClInclude Include="src\Manager\WaypointGraph.h" />
+    <ClInclude Include="src\Utility\MemoryProbe.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="src\Shader\PostEffect\CameraShake.hlsl">

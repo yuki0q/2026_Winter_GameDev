@@ -180,12 +180,13 @@ void EnemyOgre::InitAnimation(void)
         }
 
         const int animId = static_cast<int>(it->second);
-        animController_->Add(animId, anim.speed,
-            Application::PATH_MODEL + anim.path);
-        animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
+		animController_->Add(animId, anim.speed,
+			Application::PATH_MODEL + anim.path);
+		animSpeeds_[animId] = anim.speed;
+		animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
     }
 
-    PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
+    PlayAnim(ANIM_TYPE::IDLE, true);
 }
 
 void EnemyOgre::InitPost(void)
@@ -207,23 +208,23 @@ void EnemyOgre::ChangeState(STATE state)
     switch (currentState_)
     {
     case STATE::IDLE:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::IDLE), true);
+        PlayAnim(ANIM_TYPE::IDLE, true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
         break;
     case STATE::DISCOVERY:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
+        PlayAnim(ANIM_TYPE::DISCOVERY, true);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
         break;
     case STATE::DAMAGE:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
+        PlayAnim(ANIM_TYPE::DAMAGE_SMALL, false);
         break;
     case STATE::WALK:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::WALK), true);
+        PlayAnim(ANIM_TYPE::WALK, true);
         break;
     case STATE::RUN:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::RUN), true);
+        PlayAnim(ANIM_TYPE::RUN, true);
         break;
     case STATE::PREV_ATTACK:
         attackStartFrameIndex_ = param_.attackStartFrame;
@@ -238,36 +239,37 @@ void EnemyOgre::ChangeState(STATE state)
         
         if (attackPattern_ == 0)
         {
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_01), false);
+            PlayAnim(ANIM_TYPE::PREV_ATTACK_01, false);
         }
         else if(attackPattern_ == 1)
         {
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_02), false);
+            PlayAnim(ANIM_TYPE::PREV_ATTACK_02, false);
         }
         else if(attackPattern_ == 2)
         {
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::PREV_ATTACK_03), false);
+            PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
         }
         break;
     case STATE::ATTACK:
         if (attackPattern_ == 0)
         {
             attackMotion_ = "ATTACK_1";
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+            PlayAnim(ANIM_TYPE::ATTACK_1, false);
         }
         else if (attackPattern_ == 1)
         {
             attackMotion_ = "ATTACK_2";
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_2), false);
+            PlayAnim(ANIM_TYPE::ATTACK_2, false);
         }
         else if (attackPattern_ == 2)
         {
             attackMotion_ = "ATTACK_3";
-            PlayEnemyAnim(static_cast<int>(ANIM_TYPE::ATTACK_3), false);
+            PlayAnim(ANIM_TYPE::ATTACK_3, false);
         }
         break;
     case STATE::DIE:
-        PlayEnemyAnim(static_cast<int>(ANIM_TYPE::DIE), false);
+        PlayAnim(ANIM_TYPE::DIE, false);
+
         break;
     case STATE::END:
         break;

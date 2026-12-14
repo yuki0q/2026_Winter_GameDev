@@ -67,7 +67,7 @@ void EnemyWizard::InitAnimation(void)
 		{ "IDLE",         ANIM_TYPE::IDLE },
 		{ "WALK",         ANIM_TYPE::WALK },
 		{ "RUN",          ANIM_TYPE::RUN },
-		{ "PREV_ATTACK",  ANIM_TYPE::PREV_ATTACK },
+		{ "PREV_ATTACK",  ANIM_TYPE::PREV_ATTACK_01 },
 		{ "ATTACK_1",     ANIM_TYPE::ATTACK_1 },
 		{ "DISCOVERY",    ANIM_TYPE::DISCOVERY },
 		{ "DAMAGE_SMALL", ANIM_TYPE::DAMAGE_SMALL },
@@ -88,8 +88,7 @@ void EnemyWizard::InitAnimation(void)
 			Application::PATH_MODEL + anim.path);
 		animRootMotion_[animId] = ParseRootMotion(anim.rootMotion);
 	}
-
-	animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+	PlayAnim(ANIM_TYPE::IDLE, false);
 }
 
 void EnemyWizard::InitPost(void)
@@ -139,27 +138,27 @@ void EnemyWizard::ChangeState(STATE state)
 	switch (currentState_)
 	{
 	case STATE::IDLE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::IDLE), true);
+		PlayAnim(ANIM_TYPE::IDLE, true);
 		isInitBaseForward_ = false;
 		searchAngleTimer_ = 0.0f;
 		break;
 	case STATE::DISCOVERY:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DISCOVERY), true);
+		PlayAnim(ANIM_TYPE::DISCOVERY, true);
 		isInitBaseForward_ = false;
 		searchAngleTimer_ = 0.0f;
 		break;
 	case STATE::DAMAGE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DAMAGE_SMALL), false);
+		PlayAnim(ANIM_TYPE::DAMAGE_SMALL, false);
 		break;
 	case STATE::WALK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::WALK), true);
+		PlayAnim(ANIM_TYPE::WALK, true);
 		break;
 	case STATE::RUN:
 		isHolding_ = false;
-		animController_->Play(static_cast<int>(ANIM_TYPE::RUN), true);
+		PlayAnim(ANIM_TYPE::RUN, true);
 		break;
 	case STATE::PREV_ATTACK:
-		animController_->Play(static_cast<int>(ANIM_TYPE::PREV_ATTACK), false);
+		PlayAnim(ANIM_TYPE::PREV_ATTACK_01, false);
 		// 取得した座標にエフェクトを発生させる
 		EffekseerEffect::GetInstance()->AttackLightEffect(
 			MV1GetFramePosition(transform_.modelId, 40),
@@ -167,14 +166,14 @@ void EnemyWizard::ChangeState(STATE state)
 		break;
 	case STATE::ATTACK:
 		attackMotion_ = "ATTACK_1";
-		animController_->Play(static_cast<int>(ANIM_TYPE::ATTACK_1), false);
+		PlayAnim(ANIM_TYPE::ATTACK_1, false);
 
 		// 発射と同時に、次のクールタイムを開始する
 		FireMagic();
 		castTimer_ = magicParam_.castInterval;
 		break;
 	case STATE::DIE:
-		animController_->Play(static_cast<int>(ANIM_TYPE::DIE), false);
+		PlayAnim(ANIM_TYPE::DIE, false);
 		break;
 	case STATE::END:
 		break;

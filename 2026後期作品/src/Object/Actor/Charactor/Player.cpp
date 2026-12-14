@@ -63,6 +63,43 @@ namespace
 		}
 	}
 
+	// player_anim.csv の name 列の文字列から、アニメーションの種類を求める（対応表に無ければ false）
+	bool FindAnimType(const std::string& name, Player::ANIM_TYPE& outType)
+	{
+		static const std::unordered_map<std::string, Player::ANIM_TYPE> TABLE = {
+		{ "IDLE",         Player::ANIM_TYPE::IDLE },
+		{ "WALK",          Player::ANIM_TYPE::WALK },
+		{ "RUN",          Player::ANIM_TYPE::RUN },
+		{ "WEAPON_RUN",   Player::ANIM_TYPE::WEAPON_RUN },
+		{ "FAST_RUN",      Player::ANIM_TYPE::FAST_RUN },
+		{ "JUMP",          Player::ANIM_TYPE::JUMP },
+		{ "ATTACK_1",      Player::ANIM_TYPE::ATTACK_1 },
+		{ "ATTACK_2",      Player::ANIM_TYPE::ATTACK_2 },
+		{ "ATTACK_3",     Player::ANIM_TYPE::ATTACK_3 },
+		{ "ATTACK_4",     Player::ANIM_TYPE::ATTACK_4 },
+		{ "DASH_ATTACK",   Player::ANIM_TYPE::DASH_ATTACK },
+		{ "PREV_SLASH_ATTACK",   Player::ANIM_TYPE::PREV_SLASH_ATTACK },
+		{ "SLASH_ATTACK",   Player::ANIM_TYPE::SLASH_ATTACK },
+		{ "AVOID",         Player::ANIM_TYPE::AVOID },
+		{ "PARRY",         Player::ANIM_TYPE::PARRY },
+		{ "PARRYED",       Player::ANIM_TYPE::PARRYED },
+		{ "PARRY_ATTACK",  Player::ANIM_TYPE::PARRYATTACK },
+		{ "SHEATHING",     Player::ANIM_TYPE::SHEATHING },
+		{ "UNSHEATHED",    Player::ANIM_TYPE::UNSHEATHED },
+		{ "DAMAGE",        Player::ANIM_TYPE::DAMAGE },
+		{ "DIE",           Player::ANIM_TYPE::DIE },
+		};
+
+		auto it = TABLE.find(name);
+		if (it == TABLE.end())
+		{
+			return false;
+		}
+
+		outType = it->second;
+		return true;
+	}
+
 	// CSV上のスロット名から WEAPON_SLOT へ
 	WEAPON_SLOT SlotFromName(const std::string& name)
 	{
@@ -522,18 +559,21 @@ std::string Player::GetCurrentMotionName(void) const
 	{
 	case STATE::ATTACK:
 		// ダッシュ攻撃(0段) と、コンボ段(1～)
-		if (attackStep_ == 0)
+		return attackStep_ == 0 ? std::string("DASH_ATTACK")
+			: "ATTACK_" + std::to_string(attackStep_);
+		/*if (attackStep_ == 0)
 		{
 			static const std::string kDashAttack = "DASH_ATTACK";
 			return kDashAttack;
 		}
-		return "ATTACK_" + std::to_string(attackStep_);
+		return "ATTACK_" + std::to_string(attackStep_);*/
 
 	case STATE::PARRYATTACK:
-	{
+		return "PARRY_ATTACK";
+	/*{
 		static const std::string kParryAttack = "PARRY_ATTACK";
 		return kParryAttack;
-	}
+	}*/
 
 	default:
 		// 攻撃中ではない
@@ -1615,91 +1655,193 @@ void Player::InitAnimation(void)
 {
 	animController_ = std::make_shared<AnimationController>(transform_.modelId);
 
-	// CSV上の名前と ANIM_TYPE の対応表（新しいアニメを増やす時はここに追記）
-	static const std::unordered_map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
-		{ "IDLE",         ANIM_TYPE::IDLE },
-		{ "WALK",         ANIM_TYPE::WALK },
-		{ "RUN",          ANIM_TYPE::RUN },
-		{ "WEAPON_RUN",   ANIM_TYPE::WEAPON_RUN },
-		{ "FAST_RUN",     ANIM_TYPE::FAST_RUN },
-		{ "JUMP",         ANIM_TYPE::JUMP },
-		{ "ATTACK_1",     ANIM_TYPE::ATTACK_1 },
-		{ "ATTACK_2",     ANIM_TYPE::ATTACK_2 },
-		{ "ATTACK_3",     ANIM_TYPE::ATTACK_3 },
-		{ "ATTACK_4",     ANIM_TYPE::ATTACK_4 },
-		{ "DASH_ATTACK",  ANIM_TYPE::DASH_ATTACK },
-		{ "PREV_SLASH_ATTACK",  ANIM_TYPE::PREV_SLASH_ATTACK },
-		{ "SLASH_ATTACK",  ANIM_TYPE::SLASH_ATTACK },
-		{ "AVOID",        ANIM_TYPE::AVOID },
-		{ "PARRY",        ANIM_TYPE::PARRY },
-		{ "PARRYED",      ANIM_TYPE::PARRYED },
-		{ "PARRY_ATTACK", ANIM_TYPE::PARRYATTACK },
-		{ "SHEATHING",    ANIM_TYPE::SHEATHING },
-		{ "UNSHEATHED",   ANIM_TYPE::UNSHEATHED },
-		{ "DAMAGE",       ANIM_TYPE::DAMAGE },
-		{ "DIE",          ANIM_TYPE::DIE },
-	};
+	// 全武器共通のアニメーションを、1回だけ登録する
+	RegisterCommonAnims();
 
-	// 持ち替えで使う全ての武器の分を、あらかじめ登録しておく（共通アニメ + 武器専用アニメ。同名は武器専用が優先）
-	// 武器ごとに、アニメーション番号を GetAnimOffset の分だけずらして登録する。
-	// 持ち替えの時に読み込み直さずに済み、再生する番号を切り替えるだけで動きが変わる
-	std::vector<std::string> weaponNames = PlayerDataTable::GetAnimWeaponNames();
-	if (std::find(weaponNames.begin(), weaponNames.end(), param_.mainWeapon) == weaponNames.end())
-	{
-		// メイン武器の行が player_anim.csv に無くても、共通アニメだけは登録する
-		weaponNames.push_back(param_.mainWeapon);
-	}
-
-	for (const auto& weaponName : weaponNames)
-	{
-		const WEAPON_TYPE weaponType = NameToWeaponType(weaponName);
-		if (weaponType == WEAPON_TYPE::NONE)
-		{
-			// 武器として解釈できない名前は無視
-			continue;
-		}
-
-		const int offset = GetAnimOffset(weaponType);
-
-		for (const auto& anim : PlayerDataTable::GetAnims(weaponName))
-		{
-			auto it = NAME_TO_ANIM.find(anim.name);
-			if (it == NAME_TO_ANIM.end())
-			{
-				// CSVに書いたが対応表に無い名前は無視
-				continue;
-			}
-
-			animController_->Add(static_cast<int>(it->second) + offset, anim.speed,
-				Application::PATH_MODEL + anim.path);
-
-			// 経過フレームを数えるために、再生速度を覚えておく
-			animSpeeds_[static_cast<int>(it->second) + offset] = anim.speed;
-
-			// ルートモーションの設定（player_anim.csv の rootMotion 列）
-			animRootMotion_[static_cast<int>(it->second) + offset] = ParseRootMotion(anim.rootMotion);
-		}
-	}
+	// 今のメイン武器の専用アニメーションだけを登録する
+	// （他の武器の分は、持ち替える時に登録する。起動時のメモリと読み込み時間を減らすため）
+	RegisterWeaponAnims(mainWeaponType_);
 
 	// 今のメイン武器の分のアニメを再生する
 	animOffset_ = GetAnimOffset(mainWeaponType_);
 	PlayAnim(ANIM_TYPE::IDLE);
+
+	//// 持ち替えで使う全ての武器の分を、あらかじめ登録しておく（共通アニメ + 武器専用アニメ。同名は武器専用が優先）
+	//// 武器ごとに、アニメーション番号を GetAnimOffset の分だけずらして登録する。
+	//// 持ち替えの時に読み込み直さずに済み、再生する番号を切り替えるだけで動きが変わる
+	//std::vector<std::string> weaponNames = PlayerDataTable::GetAnimWeaponNames();
+	//if (std::find(weaponNames.begin(), weaponNames.end(), param_.mainWeapon) == weaponNames.end())
+	//{
+	//	// メイン武器の行が player_anim.csv に無くても、共通アニメだけは登録する
+	//	weaponNames.push_back(param_.mainWeapon);
+	//}
+
+	//for (const auto& weaponName : weaponNames)
+	//{
+	//	const WEAPON_TYPE weaponType = NameToWeaponType(weaponName);
+	//	if (weaponType == WEAPON_TYPE::NONE)
+	//	{
+	//		// 武器として解釈できない名前は無視
+	//		continue;
+	//	}
+
+	//	const int offset = GetAnimOffset(weaponType);
+
+	//	for (const auto& anim : PlayerDataTable::GetAnims(weaponName))
+	//	{
+	//		auto it = NAME_TO_ANIM.find(anim.name);
+	//		if (it == NAME_TO_ANIM.end())
+	//		{
+	//			// CSVに書いたが対応表に無い名前は無視
+	//			continue;
+	//		}
+
+	//		animController_->Add(static_cast<int>(it->second) + offset, anim.speed,
+	//			Application::PATH_MODEL + anim.path);
+
+	//		// 経過フレームを数えるために、再生速度を覚えておく
+	//		animSpeeds_[static_cast<int>(it->second) + offset] = anim.speed;
+
+	//		// ルートモーションの設定（player_anim.csv の rootMotion 列）
+	//		animRootMotion_[static_cast<int>(it->second) + offset] = ParseRootMotion(anim.rootMotion);
+	//	}
+	//}
+}
+
+void Player::RegisterAnim(int id, const PlayerAnimData& anim)
+{
+
+	// 同じファイル・同じ設定のアニメーションが登録済みなら、読み込まずに、その番号へ読み替えるだけにする
+	// （共通アニメを武器ごとに読み直したり、同じファイルを指す別の行を何度も読んだりしないため）
+	const std::string key = anim.path + "|" + std::to_string(anim.speed) + "|" + anim.rootMotion;
+
+	auto it = animFileToId_.find(key);
+	if (it != animFileToId_.end())
+	{
+		animAlias_[id] = it->second;
+		return;
+	}
+
+	animController_->Add(id, anim.speed, Application::PATH_MODEL + anim.path);
+
+	// 経過フレームを数えるための再生速度と、ルートモーションの設定
+	animSpeeds_[id] = anim.speed;
+	animRootMotion_[id] = ParseRootMotion(anim.rootMotion);
+
+	registeredAnimIds_.insert(id);
+	animFileToId_[key] = id;
+
+}
+
+void Player::RegisterCommonAnims(void)
+{
+
+	if (isCommonAnimRegistered_)
+	{
+		return;
+	}
+	isCommonAnimRegistered_ = true;
+
+	// 共通アニメは、番号のずらしなし（武器の種類 NONE の分）で登録する
+	for (const auto& anim : PlayerDataTable::GetAnims("COMMON"))
+	{
+		ANIM_TYPE type;
+		if (!FindAnimType(anim.name, type))
+		{
+			// CSVに書いたが対応表に無い名前は無視
+			continue;
+		}
+
+		RegisterAnim(static_cast<int>(type), anim);
+	}
+
+}
+
+void Player::RegisterWeaponAnims(WEAPON_TYPE type)
+{
+
+	if (type == WEAPON_TYPE::NONE || registeredWeapons_.count(static_cast<int>(type)) > 0)
+	{
+		return;
+	}
+	registeredWeapons_.insert(static_cast<int>(type));
+
+	// 共通アニメが未登録の場合に備えて
+	RegisterCommonAnims();
+
+	const int offset = GetAnimOffset(type);
+	const std::vector<PlayerAnimData> commonAnims = PlayerDataTable::GetAnims("COMMON");
+
+	for (const auto& anim : PlayerDataTable::GetAnims(WeaponTypeToName(type)))
+	{
+		// 共通アニメと同じ内容のものは登録しない（再生する時に、共通のアニメを使う）
+		bool isSameAsCommon = false;
+		for (const auto& common : commonAnims)
+		{
+			if (common.name == anim.name && common.path == anim.path &&
+				common.speed == anim.speed && common.rootMotion == anim.rootMotion)
+			{
+				isSameAsCommon = true;
+				break;
+			}
+		}
+		if (isSameAsCommon)
+		{
+			continue;
+		}
+
+		ANIM_TYPE animType;
+		if (!FindAnimType(anim.name, animType))
+		{
+			continue;
+		}
+
+		RegisterAnim(static_cast<int>(animType) + offset, anim);
+	}
+
+}
+
+int Player::ResolveAnimId(ANIM_TYPE type) const
+{
+
+	const int typeId = static_cast<int>(type);
+
+	// 装備中の武器の専用アニメ（同じファイルを登録済みの番号があれば、そちらへ読み替え）
+	const int weaponId = typeId + animOffset_;
+	auto alias = animAlias_.find(weaponId);
+	if (alias != animAlias_.end())
+	{
+		return alias->second;
+	}
+	if (registeredAnimIds_.count(weaponId) > 0)
+	{
+		return weaponId;
+	}
+
+	// 武器専用が無ければ、共通のアニメ
+	alias = animAlias_.find(typeId);
+	if (alias != animAlias_.end())
+	{
+		return alias->second;
+	}
+	return typeId;
+
 }
 
 void Player::PlayAnim(ANIM_TYPE type)
 {
-	currentAnimId_ = static_cast<int>(type) + animOffset_;
+	currentAnimId_ = ResolveAnimId(type);
 	motionFrame_ = 0.0f;
 	++animPlaySerial_;
-	animController_->Play(static_cast<int>(type) + animOffset_);
+	animController_->Play(currentAnimId_);
 }
 
 void Player::PlayAnim(ANIM_TYPE type, bool isLoop)
 {
-	currentAnimId_ = static_cast<int>(type) + animOffset_;
+	currentAnimId_ = ResolveAnimId(type);
 	motionFrame_ = 0.0f;
 	++animPlaySerial_;
-	animController_->Play(static_cast<int>(type) + animOffset_, isLoop);
+	animController_->Play(currentAnimId_, isLoop);
 }
 
 int Player::GetAnimOffset(WEAPON_TYPE type)
@@ -1760,7 +1902,8 @@ bool Player::ChangeMainWeapon(WEAPON_TYPE type)
 	// 持ち替えた直後に、武器を手の位置へ合わせておく（バッグを開いている間は更新されないため）
 	weaponManager_->Update();
 
-	// アニメーションを、新しい武器の分に切り替える
+	// 新しい武器専用のアニメーションを登録し、オフセットを切り替える
+	RegisterWeaponAnims(type);
 	animOffset_ = GetAnimOffset(type);
 
 	// コンボは持ち替えでリセットして、待機へ戻す
@@ -1770,7 +1913,6 @@ bool Player::ChangeMainWeapon(WEAPON_TYPE type)
 	ChangeState(STATE::IDLE);
 
 	return true;
-
 }
 
 void Player::InitPost(void)

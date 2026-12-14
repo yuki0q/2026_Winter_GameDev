@@ -3,29 +3,29 @@
 
 class EnemyAlter : public EnemyBase
 {
-	// アニメーション
-	enum class ANIM_TYPE
-	{
-		IDLE,
-		WALK,
-		RUN,
-		FAST_RUN,
-		JUMP,
-		PREV_ATTACK,// 攻撃前
-		PREV_ATTACK_2,// 攻撃前
-		PREV_ATTACK_3,// 攻撃前
-		ATTACK_1,	// 攻撃１
-		ATTACK_2,	// 攻撃２
-		ATTACK_3,	// 攻撃３
-		ATTACK_4,	// 攻撃４
-		DASHATTACK,	// ダッシュ攻撃
-		AVOID,
-		DISCOVERY,	// 追跡対象の発見
-		LOSS,		// 追跡対象の喪失
-		DAMAGE_SMALL,
-		DIE
-		//MAX,
-	};
+	//// アニメーション
+	//enum class ANIM_TYPE
+	//{
+	//	IDLE,
+	//	WALK,
+	//	RUN,
+	//	FAST_RUN,
+	//	JUMP,
+	//	PREV_ATTACK,// 攻撃前
+	//	PREV_ATTACK_2,// 攻撃前
+	//	PREV_ATTACK_3,// 攻撃前
+	//	ATTACK_1,	// 攻撃１
+	//	ATTACK_2,	// 攻撃２
+	//	ATTACK_3,	// 攻撃３
+	//	ATTACK_4,	// 攻撃４
+	//	DASHATTACK,	// ダッシュ攻撃
+	//	AVOID,
+	//	DISCOVERY,	// 追跡対象の発見
+	//	LOSS,		// 追跡対象の喪失
+	//	DAMAGE_SMALL,
+	//	DIE
+	//	//MAX,
+	//};
 
 public:
     EnemyAlter(void);
