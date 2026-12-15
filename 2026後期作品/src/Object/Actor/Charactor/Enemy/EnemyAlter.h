@@ -47,6 +47,7 @@ protected:
 
 	// 各ステートの更新処理
 	void UpdateIdle(void) override;
+	void UpdateRoar(void) override;
 	void UpdateDiscovery(void) override;
 	void UpdateDamage(void) override;
 	void UpdateWalk(void) override;

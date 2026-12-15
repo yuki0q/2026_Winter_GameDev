@@ -192,6 +192,10 @@ void EnemyWizard::UpdateIdle(void)
 	}
 }
 
+void EnemyWizard::UpdateRoar(void)
+{
+}
+
 void EnemyWizard::UpdateDiscovery(void)
 {
 	SerachOscillation();

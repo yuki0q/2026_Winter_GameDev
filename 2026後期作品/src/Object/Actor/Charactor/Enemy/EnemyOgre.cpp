@@ -17,7 +17,8 @@ EnemyOgre::EnemyOgre(void)
     :
     EnemyBase(ENEMY_TYPE::OGRE),
     walkTimer_(),
-    axeHandle_(-1)
+    axeHandle_(-1),
+    isFisrt_(false)
 {
 }
 
@@ -77,6 +78,7 @@ bool EnemyOgre::IsBattleActive(void) const
     switch (currentState_)
     {
     case STATE::DISCOVERY:
+    case STATE::ROAR:
     case STATE::RUN:
     case STATE::PREV_ATTACK:
     case STATE::ATTACK:
@@ -157,6 +159,7 @@ void EnemyOgre::InitAnimation(void)
     // CSV上の名前と ANIM_TYPE の対応表（新しいアニメを増やす時はここに追記）
     static const std::unordered_map<std::string, ANIM_TYPE> NAME_TO_ANIM = {
         { "IDLE",         ANIM_TYPE::IDLE },
+        { "ROAR",         ANIM_TYPE::ROAR },
         { "WALK",         ANIM_TYPE::WALK },
         { "RUN",          ANIM_TYPE::RUN },
         { "PREV_ATTACK",  ANIM_TYPE::PREV_ATTACK_01 },
@@ -212,6 +215,11 @@ void EnemyOgre::ChangeState(STATE state)
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
         break;
+    case STATE::ROAR:
+        PlayAnim(ANIM_TYPE::ROAR, false);
+        isInitBaseForward_ = false;
+        searchAngleTimer_ = 0.0f;
+        break;
     case STATE::DISCOVERY:
         PlayAnim(ANIM_TYPE::DISCOVERY, true);
         isInitBaseForward_ = false;
@@ -237,7 +245,7 @@ void EnemyOgre::ChangeState(STATE state)
             MV1GetFramePosition(transform_.modelId, attackEndFrameIndex_),
             { 10.0f,10.0f,10.0f }, AsoUtility::VECTOR_ZERO);
         
-        if (attackPattern_ == 0)
+       /* if (attackPattern_ == 0)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_01, false);
         }
@@ -248,10 +256,11 @@ void EnemyOgre::ChangeState(STATE state)
         else if(attackPattern_ == 2)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
-        }
+        }*/
+        PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
         break;
     case STATE::ATTACK:
-        if (attackPattern_ == 0)
+       /* if (attackPattern_ == 0)
         {
             attackMotion_ = "ATTACK_1";
             PlayAnim(ANIM_TYPE::ATTACK_1, false);
@@ -265,7 +274,8 @@ void EnemyOgre::ChangeState(STATE state)
         {
             attackMotion_ = "ATTACK_3";
             PlayAnim(ANIM_TYPE::ATTACK_3, false);
-        }
+        }*/
+        PlayAnim(ANIM_TYPE::ATTACK_3, false);
         break;
     case STATE::DIE:
         PlayAnim(ANIM_TYPE::DIE, false);
@@ -286,12 +296,18 @@ void EnemyOgre::UpdateIdle(void)
         // 追跡状態へ遷移
         ChangeState(STATE::DISCOVERY);
     }
+}
 
-    //if (!SearchCircle(playerPos))
-    //{
-    //    
-    //    ChangeState(STATE::WALK);
-    //}
+void EnemyOgre::UpdateRoar(void)
+{
+    isFisrt_ = true;
+    VECTOR playerPos = player_->GetTransform().pos;
+
+    if (animController_->IsEnd())
+    {
+        // 追跡状態へ遷移
+        ChangeState(STATE::RUN);
+    }
 }
 
 void EnemyOgre::UpdateDiscovery(void)
@@ -303,8 +319,16 @@ void EnemyOgre::UpdateDiscovery(void)
     // 視界内にプレイヤーが入ったかチェック
     if (SearchPlayer(playerPos))
     {
-        // 追跡状態へ遷移
-        ChangeState(STATE::RUN);
+        if (!isFisrt_)
+        {
+            // 追跡状態へ遷移
+            ChangeState(STATE::ROAR);
+        }
+        else 
+        {
+            // 追跡状態へ遷移
+            ChangeState(STATE::RUN);
+        }
     }
 
     if (!SearchCircle(playerPos))

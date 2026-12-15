@@ -22,6 +22,7 @@ OGRE,DAMAGE_SMALL,60,Charactor/Enemy/Ogre/damage.mv1,
 OGRE,DIE,30,Charactor/Enemy/Ogre/die.mv1,
 OGRE,ATTACK_2,45,Charactor/Enemy/Ogre/attack_02.mv1,XZ
 OGRE,PREV_ATTACK_02,30,Charactor/Enemy/Ogre/prevAttack_02.mv1,XZ
+OGRE,ROAR,30,Charactor/Enemy/Ogre/Roar.mv1,
 WIZARD,IDLE,30,Charactor/Enemy/Wizard/idle.mv1,
 WIZARD,WALK,30,Charactor/Enemy/Wizard/walk.mv1,
 WIZARD,RUN,30,Charactor/Enemy/Wizard/run.mv1,

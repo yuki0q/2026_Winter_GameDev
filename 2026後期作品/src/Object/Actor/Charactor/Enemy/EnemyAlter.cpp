@@ -208,6 +208,10 @@ void EnemyAlter::UpdateIdle(void)
     }
 }
 
+void EnemyAlter::UpdateRoar(void)
+{
+}
+
 void EnemyAlter::UpdateDiscovery(void)
 {
     SerachOscillation();

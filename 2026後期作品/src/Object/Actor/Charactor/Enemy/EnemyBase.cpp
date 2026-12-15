@@ -156,6 +156,9 @@ void EnemyBase::UpdateProcess(void)
 	case STATE::IDLE:
 		UpdateIdle();
 		break;
+	case STATE::ROAR:
+        UpdateRoar();
+		break;
 	case STATE::DISCOVERY:
         UpdateDiscovery();
 		break;
@@ -789,10 +792,10 @@ int EnemyBase::ResolveEnemyRootFrame(void) const
 
 void EnemyBase::UpdateRootMotion(void)
 {
-   /* if (!animController_ || transform_.modelId == -1 || currentAnimId_ < 0)
+    if (!animController_ || transform_.modelId == -1)
     {
         return;
-    }*/
+    }
 
     // 今のアニメーションのルートモーション設定
     auto it = animRootMotion_.find(currentAnimId_);
@@ -801,22 +804,13 @@ void EnemyBase::UpdateRootMotion(void)
     // ルートモーションを使わないアニメーションでは何もしない
     if (mode == 0)
     {
-        rootMotionSerial_ = -1;
-        return;
-    }
-
-    /*auto it = animRootMotion_.find(currentAnimId_);
-    const int mode = (it != animRootMotion_.end()) ? it->second : 0;
-
-    if (mode == 0)
-    {
         if (rootMotionSerial_ != -1)
         {
             rootMotionSerial_ = -1;
             transform_.Update();
         }
         return;
-    }*/
+    }
 
     const int rootFrame = ResolveEnemyRootFrame();
     if (rootFrame < 0)
@@ -824,10 +818,14 @@ void EnemyBase::UpdateRootMotion(void)
         return;
     }
 
+    // Transform::Update で設定済みの、モデルの行列（移動・回転・拡大だけ。アニメーションは含まない）
     const MATRIX modelMat = MV1GetMatrix(transform_.modelId);
+
+    // ルートボーンの現在位置を、モデル空間（キャラクターの座標や向きを除いた空間）で求める
     const VECTOR rootNow = VTransform(
         MV1GetFramePosition(transform_.modelId, rootFrame), MInverse(modelMat));
 
+    // アニメーションを再生し始めた最初のフレームは、基準の位置を記録するだけ
     if (rootMotionSerial_ != animPlaySerial_)
     {
         rootMotionSerial_ = animPlaySerial_;
@@ -837,27 +835,25 @@ void EnemyBase::UpdateRootMotion(void)
         return;
     }
 
-   // 前フレームからの移動量と、再生開始からの移動量（どちらもモデル空間）
-	VECTOR delta = VSub(rootNow, rootPrev_);
-	VECTOR offset = VSub(rootNow, rootRef_);
-	rootPrev_ = rootNow;
+    // 前フレームからの移動量と、再生開始からの移動量（どちらもモデル空間）
+    VECTOR delta = VSub(rootNow, rootPrev_);
+    VECTOR offset = VSub(rootNow, rootRef_);
+    rootPrev_ = rootNow;
 
-	// XZ だけの場合は、上下の動きは座標に反映せず、アニメーションの見た目のままにする
-	if (mode == 1)
-	{
-		delta.y = 0.0f;
-		offset.y = 0.0f;
-	}
+    // XZ だけの場合は、上下の動きは座標に反映せず、アニメーションの見た目のままにする
+    if (mode == 1)
+    {
+        delta.y = 0.0f;
+        offset.y = 0.0f;
+    }
 
-	// キャラクターの座標を、ルートボーンが動いた分だけ移動する
-	//    （モデルの向き・拡大を反映したワールドでの移動量にする）
-	transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
-	transform_.Update();
+    // キャラクターの座標を、ルートボーンが動いた分だけ移動する
+    transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
+    transform_.Update();
 
-	// 見た目のモデルは、ルートボーンが動いた分だけ元へ戻す
-	//    （そのままだと、アニメーションの移動と座標の移動が二重にかかってしまう）
-	MV1SetMatrix(transform_.modelId,
-		MMult(MGetTranslate(VScale(offset, -1.0f)), MV1GetMatrix(transform_.modelId)));
+    // 見た目のモデルは、ルートボーンが動いた分だけ元へ戻す
+    MV1SetMatrix(transform_.modelId,
+        MMult(MGetTranslate(VScale(offset, -1.0f)), MV1GetMatrix(transform_.modelId)));
 }
 
 void EnemyBase::PlayAnim(ANIM_TYPE type)
@@ -869,7 +865,9 @@ void EnemyBase::PlayAnim(ANIM_TYPE type)
 
     currentAnimId_ = static_cast<int>(type);
     motionFrame_ = 0.0f;
+    rootMotionSerial_ = -1;
     ++animPlaySerial_;
+    transform_.Update();
     animController_->Play(currentAnimId_);
 }
 
@@ -882,6 +880,8 @@ void EnemyBase::PlayAnim(ANIM_TYPE type, bool isLoop)
 
     currentAnimId_ = static_cast<int>(type);
     motionFrame_ = 0.0f;
+    rootMotionSerial_ = -1;
     ++animPlaySerial_;
+    transform_.Update();
     animController_->Play(currentAnimId_, isLoop);
 }

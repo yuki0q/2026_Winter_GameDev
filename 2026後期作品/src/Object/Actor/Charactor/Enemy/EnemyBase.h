@@ -28,6 +28,7 @@ public:
     enum class ANIM_TYPE
     {
         IDLE,			// ‘Ò‹@
+        ROAR,
         WALK,			// •à‚­
         RUN,			// ‘–‚é
         FAST_RUN,		// ‘–‚èŽn‚ß
@@ -51,6 +52,7 @@ public:
     enum class STATE
     {
         IDLE,
+        ROAR,
         WALK,
         RUN,
         PREV_ATTACK,
@@ -161,6 +163,7 @@ protected:
     virtual void UpdateProcessPost(void) override;
 
     virtual void UpdateIdle(void) = 0;
+    virtual void UpdateRoar(void) = 0;
     virtual void UpdateDiscovery(void) = 0;
     virtual void UpdateDamage(void) = 0;
     virtual void UpdateWalk(void) = 0;

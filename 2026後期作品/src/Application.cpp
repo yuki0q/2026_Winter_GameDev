@@ -34,7 +34,6 @@ Application& Application::GetInstance(void)
 
 void Application::Init(void)
 {
-
 	// アプリケーションの初期設定
 	SetWindowText("2416007 押川征矢");
 
@@ -90,7 +89,6 @@ void Application::Init(void)
 
 void Application::Run(void)
 {
-
 	InputManager& inputManager = InputManager::GetInstance();
 	SceneManager& sceneManager = SceneManager::GetInstance();
 
@@ -113,7 +111,6 @@ void Application::Run(void)
 		// 理想FPS経過待ち（待っている間は Sleep で寝て、CPUを使わない）
 		frameLimiter_->Wait();
 	}
-
 }
 
 void Application::Destroy(void)
@@ -140,7 +137,6 @@ void Application::Destroy(void)
 
 	// インスタンスのメモリ解放
 	delete instance_;
-
 }
 
 bool Application::IsInitFail(void) const
