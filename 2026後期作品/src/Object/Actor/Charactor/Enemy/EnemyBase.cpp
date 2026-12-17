@@ -804,11 +804,7 @@ void EnemyBase::UpdateRootMotion(void)
     // ルートモーションを使わないアニメーションでは何もしない
     if (mode == 0)
     {
-        if (rootMotionSerial_ != -1)
-        {
-            rootMotionSerial_ = -1;
-            transform_.Update();
-        }
+        rootMotionSerial_ = -1;
         return;
     }
 
@@ -831,7 +827,7 @@ void EnemyBase::UpdateRootMotion(void)
         rootMotionSerial_ = animPlaySerial_;
         rootRef_ = rootNow;
         rootPrev_ = rootNow;
-        transform_.Update();
+        //transform_.Update();
         return;
     }
 
@@ -867,7 +863,7 @@ void EnemyBase::PlayAnim(ANIM_TYPE type)
     motionFrame_ = 0.0f;
     rootMotionSerial_ = -1;
     ++animPlaySerial_;
-    transform_.Update();
+   // transform_.Update();
     animController_->Play(currentAnimId_);
 }
 
@@ -882,6 +878,6 @@ void EnemyBase::PlayAnim(ANIM_TYPE type, bool isLoop)
     motionFrame_ = 0.0f;
     rootMotionSerial_ = -1;
     ++animPlaySerial_;
-    transform_.Update();
+    //transform_.Update();
     animController_->Play(currentAnimId_, isLoop);
 }

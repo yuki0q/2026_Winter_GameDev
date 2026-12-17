@@ -2,6 +2,7 @@
 #include "../../../../Manager/ResourceManager.h"
 #include "../../../../Manager/SceneManager.h"
 #include "../../../../Manager/SoundManager.h"
+#include "../../../../Manager/Camera.h"
 #include "../../../../Application.h"
 #include "../../../Collider//ColliderCapsule.h"
 #include "../../../Collider/ColliderLine.h"
@@ -219,6 +220,13 @@ void EnemyOgre::ChangeState(STATE state)
         PlayAnim(ANIM_TYPE::ROAR, false);
         isInitBaseForward_ = false;
         searchAngleTimer_ = 0.0f;
+        {
+            Camera* camera = scnMng_.GetCamera();
+            if (camera)
+            {
+                camera->SetFollow(&this->GetTransform());
+            }
+        }
         break;
     case STATE::DISCOVERY:
         PlayAnim(ANIM_TYPE::DISCOVERY, true);
@@ -245,7 +253,7 @@ void EnemyOgre::ChangeState(STATE state)
             MV1GetFramePosition(transform_.modelId, attackEndFrameIndex_),
             { 10.0f,10.0f,10.0f }, AsoUtility::VECTOR_ZERO);
         
-       /* if (attackPattern_ == 0)
+        if (attackPattern_ == 0)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_01, false);
         }
@@ -256,11 +264,11 @@ void EnemyOgre::ChangeState(STATE state)
         else if(attackPattern_ == 2)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
-        }*/
-        PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
+        }
+       // PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
         break;
     case STATE::ATTACK:
-       /* if (attackPattern_ == 0)
+        if (attackPattern_ == 0)
         {
             attackMotion_ = "ATTACK_1";
             PlayAnim(ANIM_TYPE::ATTACK_1, false);
@@ -274,12 +282,18 @@ void EnemyOgre::ChangeState(STATE state)
         {
             attackMotion_ = "ATTACK_3";
             PlayAnim(ANIM_TYPE::ATTACK_3, false);
-        }*/
-        PlayAnim(ANIM_TYPE::ATTACK_3, false);
+        }
+        //PlayAnim(ANIM_TYPE::ATTACK_3, false);
         break;
     case STATE::DIE:
         PlayAnim(ANIM_TYPE::DIE, false);
-
+        {
+            Camera* camera = scnMng_.GetCamera();
+            if (camera)
+            {
+                camera->SetFollow(&this->GetTransform());
+            }
+        }
         break;
     case STATE::END:
         break;
@@ -305,6 +319,9 @@ void EnemyOgre::UpdateRoar(void)
 
     if (animController_->IsEnd())
     {
+        Camera* camera = scnMng_.GetCamera();
+        camera->SetFollow(&player_->GetTransform());
+
         // ’ÇÕó‘Ô‚Ö‘JˆÚ
         ChangeState(STATE::RUN);
     }
@@ -438,18 +455,15 @@ void EnemyOgre::UpdateAttack(void)
     if (animController_->IsEnd())
     {
         SetAttackColliderEnable(false);
-    }
 
-    if (!SearchCircle(playerPos) && animController_->IsEnd())
-    {
-        AfterChase(playerPos);
-        ChangeState(STATE::IDLE);
-    }
-
-    if (SearchCircle(playerPos) && animController_->IsEnd())
-    {
-        AfterChase(playerPos);
-        ChangeState(STATE::RUN);
+        if (!SearchCircle(playerPos))
+        {
+            ChangeState(STATE::IDLE);
+        }
+        else
+        {
+            ChangeState(STATE::RUN);
+        }
     }
 }
 
@@ -457,6 +471,11 @@ void EnemyOgre::UpdateDie(void)
 {
     if (animController_->IsEnd())
     {
+        Camera* camera = scnMng_.GetCamera();
+        if (camera)
+        {
+            camera->SetFollow(&player_->GetTransform());
+        }
         ChangeState(STATE::END);
     }
 }

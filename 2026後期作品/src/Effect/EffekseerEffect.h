@@ -65,6 +65,16 @@ public:
 
     void ClearAllTrails(void);
 
+    void ChargeEffectStart(int level, const VECTOR& pos, const VECTOR& scl, const VECTOR& rot);
+    void ChargeEffectUpdate(const VECTOR& pos, const VECTOR& rot);
+    void ChargeEffectStop(void);
+    bool IsChargeEffectPlaying(void) const;
+
+    void ChargeSlashStart(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot);
+    void ChargeSlashUpdate(const VECTOR& pos, const VECTOR& rot);
+    void ChargeSlashStop(void);
+    bool IsChargeSlashPlaying(void) const;
+
 private:
 
     // エフェクト
@@ -81,6 +91,12 @@ private:
     int playNowTrail_;
 
     int playSkill_;
+
+    int effCharge_[3] = { -1, -1, -1 }; // charge01 / charge02 / charge03
+    int playCharge_ = -1;
+
+    int effChargeSlash_ = -1;
+    int playChargeSlash_ = -1;
 
     std::map<TopBase*, int> activeTrails_;
     std::map<TopBase*, int> activeSkills_;

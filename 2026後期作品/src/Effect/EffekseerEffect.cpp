@@ -61,6 +61,29 @@ void EffekseerEffect::Init(void)
 		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
 	}
 
+	const char* chargeFiles[3] = {
+	"charge01.efkefc",
+	"charge02.efkefc",
+	"charge03.efkefc"
+	};
+
+	for (int i = 0; i < 3; ++i)
+	{
+		effCharge_[i] = LoadEffekseerEffect(
+			(Application::PATH_EFFECT + chargeFiles[i]).c_str());
+
+		if (effCharge_[i] == -1)
+		{
+			MessageBoxA(NULL, "チャージエフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
+		}
+	}
+
+	effChargeSlash_ = LoadEffekseerEffect(
+		(Application::PATH_EFFECT + "chargeSlash.efkefc").c_str());
+
+	if (effChargeSlash_ == -1) {
+		MessageBoxA(NULL, "エフェクトの読み込みに失敗しました。パスやファイルを確認してください。", "エラー", MB_OK);
+	}
 }
 
 void EffekseerEffect::Update(void)
@@ -200,33 +223,6 @@ bool EffekseerEffect::IsSlashLightPlaying(void) const
 	return (playSlashLight_ != -1) && (IsEffekseer3DEffectPlaying(playSlashLight_) == 0);
 }
 
-//void EffekseerEffect::SkillUpdate(TopBase* top, VECTOR& pos)
-//{
-//	if (!top) return;
-//
-//	auto it = activeSkills_.find(top);
-//	if (it != activeSkills_.end()) {
-//		int handle = it->second; // 保存されていたハンドルを取得
-//
-//		// エフェクトがまだ再生中なら位置を更新
-//		if (IsEffekseer3DEffectPlaying(handle) == 0) {
-//			SetPosPlayingEffekseer3DEffect(handle, pos.x, pos.y, pos.z);
-//		}
-//	}
-//}
-
-//void EffekseerEffect::SkillStop(TopBase* top)
-//{
-//	if (!top) return;
-//
-//	// マップからこのコマのエフェクトを探して止める
-//	auto it = activeSkills_.find(top);
-//	if (it != activeSkills_.end()) {
-//		StopEffekseer3DEffect(it->second);
-//		activeSkills_.erase(it); // 止め終わったらマップから削除
-//	}
-//}
-
 void EffekseerEffect::ClearAllTrails(void)
 {
 	// マップに登録されているすべてのエフェクトを停止する
@@ -242,31 +238,92 @@ void EffekseerEffect::ClearAllTrails(void)
 	activeTrails_.clear();
 }
 
-//void EffekseerEffect::PlayComboEffect6(const VECTOR& pos, float rotY)
-//{
-//    playFinisyu6Handle = PlayEffekseer3DEffect(finisyu6Id);
-//
-//    SetPosPlayingEffekseer3DEffect(
-//        playFinisyu6Handle,
-//        pos.x,
-//        pos.y,
-//        pos.z
-//    );
-//
-//    SetRotationPlayingEffekseer3DEffect(
-//        playFinisyu6Handle,
-//        0.0f,
-//        rotY,
-//        0.0f
-//    );
-//
-//    SetScalePlayingEffekseer3DEffect(
-//        playFinisyu6Handle,
-//        50.0f, 50.0f, 50.0f
-//    );
-//
-//    SetSpeedPlayingEffekseer3DEffect(
-//        playFinisyu6Handle,
-//        0.2f
-//    );
-//}
+void EffekseerEffect::ChargeEffectStart(int level, const VECTOR& pos, const VECTOR& scl, const VECTOR& rot)
+{
+	if (level < 1 || level > 3) return;
+
+	const int effHandle = effCharge_[level - 1];
+	if (effHandle == -1) return;
+
+	// 前の段階や前回のエフェクトが残っていれば停止
+	ChargeEffectStop();
+
+	playCharge_ = PlayEffekseer3DEffect(effHandle);
+	if (playCharge_ == -1) return;
+
+	SetScalePlayingEffekseer3DEffect(playCharge_, scl.x, scl.y, scl.z);
+	SetPosPlayingEffekseer3DEffect(playCharge_, pos.x, pos.y, pos.z);
+	SetRotationPlayingEffekseer3DEffect(playCharge_, rot.x, rot.y, rot.z);
+}
+
+void EffekseerEffect::ChargeEffectUpdate(const VECTOR& pos, const VECTOR& rot)
+{
+	if (playCharge_ == -1) return;
+
+	if (IsEffekseer3DEffectPlaying(playCharge_) == 0)
+	{
+		SetPosPlayingEffekseer3DEffect(playCharge_, pos.x, pos.y, pos.z);
+		SetRotationPlayingEffekseer3DEffect(playCharge_, rot.x, rot.y, rot.z);
+	}
+	else
+	{
+		playCharge_ = -1;
+	}
+}
+
+void EffekseerEffect::ChargeEffectStop(void)
+{
+	if (playCharge_ != -1)
+	{
+		StopEffekseer3DEffect(playCharge_);
+		playCharge_ = -1;
+	}
+}
+
+bool EffekseerEffect::IsChargeEffectPlaying(void) const
+{
+	return (playCharge_ != -1) && (IsEffekseer3DEffectPlaying(playCharge_) == 0);
+}
+
+void EffekseerEffect::ChargeSlashStart(const VECTOR& pos, const VECTOR& scl, const VECTOR& rot)
+{
+	if (effChargeSlash_ == -1) return;
+
+	ChargeSlashStop();
+
+	playChargeSlash_ = PlayEffekseer3DEffect(effChargeSlash_);
+	if (playChargeSlash_ == -1) return;
+
+	SetScalePlayingEffekseer3DEffect(playChargeSlash_, scl.x, scl.y, scl.z);
+	SetPosPlayingEffekseer3DEffect(playChargeSlash_, pos.x, pos.y, pos.z);
+	SetRotationPlayingEffekseer3DEffect(playChargeSlash_, rot.x, rot.y, rot.z);
+}
+
+void EffekseerEffect::ChargeSlashUpdate(const VECTOR& pos, const VECTOR& rot)
+{
+	if (playChargeSlash_ == -1) return;
+
+	if (IsEffekseer3DEffectPlaying(playChargeSlash_) == 0)
+	{
+		SetPosPlayingEffekseer3DEffect(playChargeSlash_, pos.x, pos.y, pos.z);
+		SetRotationPlayingEffekseer3DEffect(playChargeSlash_, rot.x, rot.y, rot.z);
+	}
+	else
+	{
+		playChargeSlash_ = -1;
+	}
+}
+
+void EffekseerEffect::ChargeSlashStop(void)
+{
+	if (playChargeSlash_ != -1)
+	{
+		StopEffekseer3DEffect(playChargeSlash_);
+		playChargeSlash_ = -1;
+	}
+}
+
+bool EffekseerEffect::IsChargeSlashPlaying(void) const
+{
+	return (playChargeSlash_ != -1) && (IsEffekseer3DEffectPlaying(playChargeSlash_) == 0);
+}

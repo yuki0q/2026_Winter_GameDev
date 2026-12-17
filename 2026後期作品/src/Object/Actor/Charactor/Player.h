@@ -30,6 +30,9 @@ public:
 		ATTACK_2,		// UŒ‚‚Q
 		ATTACK_3,		// UŒ‚‚R
 		ATTACK_4,		// UŒ‚‚S
+		PREV_CHARGE,
+		CHARGING,		// ‘åŒ•‚Ì—­‚ß’†
+		CHARGE_ATTACK,	// ‘åŒ•‚Ì—­‚ßa‚è
 		DASH_ATTACK,	// ƒ_ƒbƒVƒ…UŒ‚
 		PREV_SLASH_ATTACK,	// •KE‹Z‘O
 		SLASH_ATTACK,	// •KE‹Z
@@ -52,6 +55,8 @@ public:
 		RUN,
 		AVOID,
 		ATTACK,
+		CHARGE,			// ‘åŒ•‚Ì—­‚ß’†
+		CHARGE_ATTACK,	// ‘åŒ•‚Ì—­‚ßa‚è
 		PARRY,
 		PARRYED,
 		PARRYATTACK,
@@ -255,6 +260,12 @@ protected:
 	void UpdateDamage(void);
 	void UpdateDie(void);
 	void UpdateEnd(void);
+	void UpdateCharge(void);
+	void UpdateChargeAttack(void);
+
+	// ‘åŒ•‚Ì—­‚ßŠÔE—­‚ß’iŠKi0: –¢—­‚ß / 1`3: —­‚ß’iŠKj
+	float chargeTime_ = 0.0f;
+	int chargeLevel_ = 0;
 
 	void DelayRotate(void) override;
 

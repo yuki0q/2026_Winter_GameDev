@@ -77,6 +77,9 @@ namespace
 		{ "ATTACK_2",      Player::ANIM_TYPE::ATTACK_2 },
 		{ "ATTACK_3",     Player::ANIM_TYPE::ATTACK_3 },
 		{ "ATTACK_4",     Player::ANIM_TYPE::ATTACK_4 },
+		{ "PREV_CHARGE",     Player::ANIM_TYPE::PREV_CHARGE },
+		{ "CHARGING",     Player::ANIM_TYPE::CHARGING },
+		{ "CHARGE_ATTACK",     Player::ANIM_TYPE::CHARGE_ATTACK },
 		{ "DASH_ATTACK",   Player::ANIM_TYPE::DASH_ATTACK },
 		{ "PREV_SLASH_ATTACK",   Player::ANIM_TYPE::PREV_SLASH_ATTACK },
 		{ "SLASH_ATTACK",   Player::ANIM_TYPE::SLASH_ATTACK },
@@ -186,6 +189,25 @@ namespace
 
 		outId = SoundID::SE_SWORD_PARY_ATTACK;
 		return true;
+	}
+
+	const float CHARGE_STAGE_TIME = 0.45f; // 1段階あたりの必要秒数
+	const int CHARGE_MAX_LEVEL = 3;
+
+	bool TryStartGreatSwordCharge(Player& player, WEAPON_TYPE weaponType, bool isParryTrgDown)
+	{
+		return weaponType == WEAPON_TYPE::GREAT_SWORD && isParryTrgDown;
+	}
+
+	float GetChargeDamageMultiplier(int chargeLevel)
+	{
+		switch (chargeLevel)
+		{
+		case 1:  return 2.0f;
+		case 2:  return 2.5f;
+		case 3:  return 3.5f;
+		default: return 1.0f;
+		}
 	}
 }
 
@@ -378,6 +400,12 @@ void Player::UpdateProcess(void)
 	case STATE::ATTACK: 
 		UpdateAttack();
 		break;
+	case STATE::CHARGE:
+		UpdateCharge();
+		break;
+	case STATE::CHARGE_ATTACK:
+		UpdateChargeAttack();
+		break;
 	case STATE::PARRY: 
 		UpdateParry();  
 		break;
@@ -407,6 +435,10 @@ void Player::UpdateProcess(void)
 
 float Player::GetAttackDamageRate(void) const
 {
+	if (currentState_ == STATE::CHARGE_ATTACK)
+	{
+		return GetChargeDamageMultiplier(chargeLevel_);
+	}
 	// 現在のモーション名（player_anim.csv の name と同じ名前で player_attack.csv を引く）
 	const std::string motion = GetCurrentMotionName();
 
@@ -820,6 +852,14 @@ void Player::ChangeState(STATE state)
 		}
 	}
 
+	if (currentState_ == STATE::CHARGE && state != STATE::CHARGE)
+	{
+		if (auto* eff = EffekseerEffect::GetInstance())
+		{
+			eff->ChargeEffectStop();
+		}
+	}
+
 	currentState_ = state;
 
 	switch (currentState_)
@@ -878,6 +918,33 @@ void Player::ChangeState(STATE state)
 			}
 		}
 		
+		break;
+	case STATE::CHARGE:
+		chargeTime_ = 0.0f;
+		chargeLevel_ = 0;
+		isDashEnable_ = false;
+		hasComboInput_ = false;
+		ResetCombo();
+		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
+		// 溜め中モーション（csvに専用アニメがあればそちらに変更）
+		PlayAnim(ANIM_TYPE::PREV_CHARGE, false);
+		break;
+
+	case STATE::CHARGE_ATTACK:
+		isDashEnable_ = false;
+		hasComboInput_ = false;
+		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, true);
+		
+		PlayAnim(ANIM_TYPE::CHARGE_ATTACK, false);
+		
+		/*if (auto* sound = SoundManager::GetInstance())
+		{
+			SoundID seId;
+			if (TryGetParryAttackSoundId(mainWeaponType_, seId))
+			{
+				sound->PlaySE(seId);
+			}
+		}*/
 		break;
 	case STATE::PARRY:
 		PlayAnim(ANIM_TYPE::PARRY, false);
@@ -1038,6 +1105,11 @@ void Player::UpdateIdle(void)
 		ChangeState(STATE::PARRY);
 		return;
 	}
+	else if (IsParry && mainWeaponType_ == WEAPON_TYPE::GREAT_SWORD)
+	{
+		ChangeState(STATE::CHARGE);
+		return;
+	}
 
 	// 必殺技
 	if (IsUlt && ultGage_ >= ULT_MAX)
@@ -1087,6 +1159,11 @@ void Player::UpdateWalk(void)
 	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
+		return;
+	}
+	else if (IsParry && mainWeaponType_ == WEAPON_TYPE::GREAT_SWORD)
+	{
+		ChangeState(STATE::CHARGE);
 		return;
 	}
 	// 必殺技
@@ -1140,6 +1217,11 @@ void Player::UpdateRun(void)
 		ChangeState(STATE::PARRY);
 		return;
 	}
+	else if (IsParry && mainWeaponType_ == WEAPON_TYPE::GREAT_SWORD)
+	{
+		ChangeState(STATE::CHARGE);
+		return;
+	}
 
 	if (IsUlt && ultGage_ >= ULT_MAX)
 	{
@@ -1184,6 +1266,11 @@ void Player::UpdateAvoid(void)
 	if (IsParry && mainWeaponType_ != WEAPON_TYPE::GREAT_SWORD)
 	{
 		ChangeState(STATE::PARRY);
+		return;
+	}
+	else if (IsParry && mainWeaponType_ == WEAPON_TYPE::GREAT_SWORD)
+	{
+		ChangeState(STATE::CHARGE);
 		return;
 	}
 
@@ -1261,6 +1348,15 @@ void Player::UpdateAttack(void)
 		ResetCombo();
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		ChangeState(STATE::PARRY);
+		return;
+	}
+	else if (IsParry && mainWeaponType_ == WEAPON_TYPE::GREAT_SWORD)
+	{
+		attackStep_ = 0;
+		hasComboInput_ = false;
+		ResetCombo();
+		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
+		ChangeState(STATE::CHARGE);
 		return;
 	}
 
@@ -1456,11 +1552,94 @@ void Player::UpdateEnd(void)
 	isDead_ = true;
 }
 
+void Player::UpdateCharge(void)
+{
+	auto& ins = InputManager::GetInstance();
+	const bool isHoldingParry = ins.IsActionNew(InputManager::ACTION::PARRY);
+	auto* eff = EffekseerEffect::GetInstance();
+
+	if (animController_->IsEnd())
+	{
+		PlayAnim(ANIM_TYPE::CHARGING, true);
+	}
+
+	// 溜め時間の加算と段階更新
+	chargeTime_ += scnMng_.GetDeltaTime();
+	int nextLevel = static_cast<int>(chargeTime_ / CHARGE_STAGE_TIME);
+	if (nextLevel > CHARGE_MAX_LEVEL)
+	{
+		nextLevel = CHARGE_MAX_LEVEL;
+	}
+
+	if (nextLevel != chargeLevel_)
+	{
+		chargeLevel_ = nextLevel;
+		
+		// 1?3段階に到達したタイミングで対応する charge01?03 を再生
+		if (eff && chargeLevel_ >= 1 && chargeLevel_ <= 3)
+		{
+			const VECTOR scl = VGet(18.0f, 18.0f, 18.0f); // エフェクトの基準スケールに合わせて調整
+			const VECTOR rot = VGet(0.0f, transform_.rot.y, 0.0f);
+			eff->ChargeEffectStart(chargeLevel_, transform_.pos, scl, rot);
+		}
+	}
+
+	// 溜め中はプレイヤーの座標へ追従
+	if (eff && eff->IsChargeEffectPlaying())
+	{
+		const VECTOR rot = VGet(0.0f, transform_.rot.y, 0.0f);
+		eff->ChargeEffectUpdate(transform_.pos, rot);
+	}
+
+	// 回避・ダッシュで溜めをキャンセルしたい場合
+	bool isDash = false;
+	GetInputDirection(isDash);
+	if (isDash)
+	{
+		if (eff) { eff->ChargeEffectStop(); }
+		chargeTime_ = 0.0f;
+		chargeLevel_ = 0;
+		ChangeState(isWarning_ ? STATE::AVOID : STATE::RUN);
+		return;
+	}
+
+	// ボタンを離したら溜め斬りを発動（一瞬だけ押して離した場合も最低0/1段階として攻撃）
+	if (!isHoldingParry)
+	{
+		if (eff) { eff->ChargeEffectStop(); }
+		if (chargeLevel_ < 1)
+		{
+			chargeLevel_ = 1;
+		}
+		ChangeState(STATE::CHARGE_ATTACK);
+	}
+}
+
+void Player::UpdateChargeAttack(void)
+{
+	weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, true);
+
+	// 溜め段階に応じた前進量（必要に応じて調整）
+	VECTOR forward = Quaternion::PosAxis(transform_.quaRot, AsoUtility::DIR_F);
+	const float moveStep = style_.parryAttackMove * (0.8f + 0.35f * static_cast<float>(chargeLevel_));
+	//transform_.pos = VAdd(transform_.pos, VScale(forward, moveStep));
+
+	if (animController_->IsEnd())
+	{
+		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
+		chargeTime_ = 0.0f;
+		chargeLevel_ = 0;
+		ChangeState(STATE::IDLE);
+	}
+}
+
 void Player::DelayRotate(void)
 {
 	// 攻撃中、またはパリィ攻撃中などは、LookAtで向いた方向を維持するため自動回転をさせない
 	if (currentState_ == STATE::ATTACK ||
 		currentState_ == STATE::PARRYATTACK ||
+		currentState_ == STATE::CHARGE ||
+		currentState_ == STATE::CHARGE_ATTACK ||
 		currentState_ == STATE::DAMAGE)
 	{
 		return;
@@ -1573,6 +1752,35 @@ void Player::UpdateProcessPost(void)
 		else
 		{
 			eff->SlashLightStop();
+		}
+		// 大剣の溜め斬り中は武器（大剣）に ChargeSlash.efkefc を追従
+		const bool isChargeSlashActive =
+			(currentState_ == STATE::CHARGE_ATTACK) &&
+			weapon && weapon->IsAttackEnable();
+
+		if (isChargeSlashActive)
+		{
+			VECTOR bladePos = transform_.pos;
+			if (const auto* cap = dynamic_cast<const ColliderCapsule*>(weapon->GetCollider()))
+			{
+				bladePos = cap->GetCenter();
+			}
+
+			VECTOR rot = VGet(0.0f, transform_.rot.y, 0.0f);
+
+			if (!eff->IsChargeSlashPlaying())
+			{
+				// 溜め段階（chargeLevel_）に応じてスケールを変えたい場合はここも調整可能
+				eff->ChargeSlashStart(bladePos, VGet(10.0f, 10.0f, 10.0f), rot);
+			}
+			else
+			{
+				eff->ChargeSlashUpdate(bladePos, rot);
+			}
+		}
+		else
+		{
+			eff->ChargeSlashStop();
 		}
 	}
 
