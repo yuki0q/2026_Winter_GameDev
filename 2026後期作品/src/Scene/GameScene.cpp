@@ -18,6 +18,7 @@
 #include "../Object/Actor/Item/ItemManager.h"
 #include "../Object/Actor/Item/ItemHpPotion.h"
 #include "../Object/Actor/UI/UIGame.h"
+#include "../Object/Actor/UI/UISetting.h"
 #include "../Object/Actor/Projectile/ProjectileManager.h"
 #include "../Application.h"
 #include "../Effect/EffekseerEffect.h"
@@ -85,8 +86,11 @@ GameScene::~GameScene(void)
 
 void GameScene::Init(void)
 {
-	EffekseerEffect::GetInstance()->CreateInstance();
-	EffekseerEffect::GetInstance()->Init();
+	EffekseerEffect::CreateInstance();
+	if (auto* eff = EffekseerEffect::GetInstance())
+	{
+		eff->Init();
+	}
 
 	// ゲーム開始時に全敵リソースを事前読み込み
 	PreloadAllEnemyResources();
@@ -272,6 +276,12 @@ void GameScene::Update(void)
 		// プレイヤーに警告状態を伝える
 		player_->SetWarning(isEnemyPreAttacking);
 
+		const bool isRoaring = enemyManager_ ? enemyManager_->IsAnyOgreRoaring() : false;
+		if (player_)
+		{
+			player_->SetEventLocked(isRoaring);
+		}
+
 		// 通常時の更新処理
 		player_->Update();
 		enemyManager_->Update();
@@ -449,8 +459,11 @@ void GameScene::Release(void)
 	SoundManager::GetInstance()->StopBGM();
 	SoundManager::GetInstance()->DeleteSceneSound(LoadScene::GAME);
 
-	EffekseerEffect::GetInstance()->DeleteInstance();
-	//sceMng_.SetShakePower(0.0f);
+	if (auto* eff = EffekseerEffect::GetInstance())
+	{
+		eff->Release();
+	}
+	EffekseerEffect::DeleteInstance();
 }
 
 void GameScene::Collision(void)

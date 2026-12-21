@@ -1,5 +1,4 @@
 #pragma once
-#include "../ActorBase.h"
 
 class ResourceManager;
 

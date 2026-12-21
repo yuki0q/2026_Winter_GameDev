@@ -124,6 +124,10 @@ public:
     void SetWaypointGraph(const WaypointGraph* graph) { waypointGraph_ = graph; }
     const WaypointGraph* GetWaypointGraph(void) const { return waypointGraph_; }
 
+    void SetSpawnRotY(float deg);
+    void ClearSpawnRotY(void);
+    void SetQuaRot(const Quaternion& quaRot);
+
 protected:
 
     // CSV(enemy_param.csv)Ç©ÇÁì«Ç›çûÇÒÇæÉpÉâÉÅÅ[É^
@@ -270,4 +274,7 @@ protected:
 
     int walkSeHandle_ = -1;
     int runSeHandle_ = -1;
+
+    float spawnRotYDeg_ = 0.0f;
+    bool hasSpawnRotY_ = false;
 };

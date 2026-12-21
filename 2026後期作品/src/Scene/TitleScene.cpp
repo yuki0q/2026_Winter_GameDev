@@ -6,6 +6,7 @@
 #include "../Manager/ResourceManager.h"
 #include "../Manager/Resource.h"
 #include "../Manager/SoundManager.h"
+#include "../Object/Actor/UI/UISetting.h"
 #include "TitleScene.h"
 
 namespace
@@ -79,6 +80,9 @@ void TitleScene::Init(void)
 	SoundManager::GetInstance()->SetBgmVolume(160);
 
 	select_ = SELECT_TOP_MAX;
+
+	settingUI_ = std::make_unique<UISetting>();
+	settingUI_->Init();
 }
 
 void TitleScene::Update(void)
@@ -93,6 +97,12 @@ void TitleScene::Update(void)
 		ins.GetJPadInputState(InputManager::JOYPAD_NO::PAD1);
 
 	VECTOR inputDir = ins.GetDirectionXZAKey(padState.AKeyLX, padState.AKeyLY);
+
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Update();
+		return;
+	}
 
 	// スティックが上/下に一定以上倒されているかの判定フラグ
 	// (inputDir.z > 0.5f が「上」、inputDir.z < -0.5f が「下」になります)
@@ -153,8 +163,7 @@ void TitleScene::Update(void)
 			sceMng_.ChangeScene(SceneManager::SCENE_ID::GAME);
 			break;
 		case 1:
-			//sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);
-			//introWindow_ = true;
+			if (settingUI_) settingUI_->Open();
 			break;
 		case 2:
 			Application::GetInstance().Shutdown();
@@ -189,6 +198,11 @@ void TitleScene::Draw(void)
 	if (count_ == 2) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
 	DrawRotaGraph(centerX, SELECT_DOWN_MAX, IMG_BUTTON_SIZE, 0.0f, imgExitButton_, true);
 	SetDrawBright(BrightColor, BrightColor, BrightColor);
+
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Draw();
+	}
 }
 
 void TitleScene::Release(void)
@@ -212,5 +226,11 @@ void TitleScene::Release(void)
 	{
 		DeleteGraph(imgExitButton_);
 		imgExitButton_ = -1;
+	}
+
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Release();
+		settingUI_.reset();
 	}
 }

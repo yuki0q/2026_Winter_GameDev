@@ -4,6 +4,16 @@
 EffekseerEffect* EffekseerEffect::instance_ = nullptr;
 
 EffekseerEffect::EffekseerEffect(void)
+	:
+	effAttackLight_(),
+	effFireLight_(),
+	effHit_(),
+	effSlashLight_(),
+	effUltSlash_(),
+	playAtackLight_(),
+	playFireLight_(),
+	playSlashLight_(),
+	playChargeSlash_()
 {
 
 }

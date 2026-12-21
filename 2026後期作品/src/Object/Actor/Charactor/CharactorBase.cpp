@@ -258,14 +258,12 @@ void CharactorBase::CollisionGravity(void)
 {
 	// 線分コライダ
 	int lineType = static_cast<int>(COLLIDER_TYPE::LINE);
-
 	// 線分コライダが無ければ処理を抜ける
 	if (ownColliders_.count(lineType) == 0) return;
 
 	// 線分コライダ情報
 	ColliderLine* colliderLine_ =
 		dynamic_cast<ColliderLine*>(ownColliders_.at(lineType));
-
 	if (colliderLine_ == nullptr) return;
 
 	bool hitAnyStage = false;
@@ -273,6 +271,8 @@ void CharactorBase::CollisionGravity(void)
 	// 登録されている衝突物を全てチェック
 	for (const auto& hitCol : hitColliders_)
 	{
+		if (hitCol == nullptr) continue;
+
 		// ステージ以外は処理を飛ばす
 		if (hitCol->GetTag() != ColliderBase::TAG::STAGE) continue;
 

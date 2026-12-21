@@ -164,7 +164,7 @@ void UIGame::Draw(void)
 
 	auto& ins = InputManager::GetInstance();
 
-	if (GetJoypadNum() == 0)
+	/*if (GetJoypadNum() == 0)
 	{
 		DrawFormatString(900, 520, 0xffffff, "		ダッシュ : LShift");
 		DrawFormatString(900, 540, 0xffffff, "			攻撃 : 右クリック");
@@ -183,7 +183,7 @@ void UIGame::Draw(void)
 		DrawFormatString(900, 600, 0xffffff, "  メニュー画面 : START");
 		DrawFormatString(900, 620, 0xffffff, "  アイテム画面 : LB + X");
 		DrawFormatString(900, 640, 0xffffff, "		　必殺技 : LB + RB");
-	}
+	}*/
 }
 
 void UIGame::DrawHpGauge(int x, int y, int drawWidth, int hp, int hpMax ,bool isBoss) const

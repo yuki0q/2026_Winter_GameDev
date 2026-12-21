@@ -54,6 +54,8 @@ namespace SoundTable_Game
 		{ SoundID::SE_ULT_PREV_ATTACK, "Data/Music/SE/ultPrevAt.mp3" },
 		{ SoundID::SE_ULT_ATTACK, "Data/Music/SE/ultAttack.mp3" },
 		{ SoundID::SE_ULT_SLASH, "Data/Music/SE/spark.mp3" },
+		{ SoundID::SE_CHARGE, "Data/Music/SE/charge.mp3" },
+		{ SoundID::SE_CHARGE_SLASH, "Data/Music/SE/chargeSlash.mp3" },
 		{ SoundID::SE_ENEMY_DIE, "Data/Music/SE/die.mp3" },
 		{ SoundID::SE_ENEMY_FIND, "Data/Music/SE/hit.mp3" },
 		{ SoundID::SE_ALTER_WALK, "Data/Music/SE/walk.mp3" },

@@ -5,6 +5,7 @@
 #include "../Manager/ResourceManager.h"
 #include "../Manager/Resource.h"
 #include "../Manager/SoundManager.h"
+#include "../Object/Actor/UI/UISetting.h"
 #include "../Application.h"
 #include "TitleScene.h"
 
@@ -41,12 +42,12 @@ PauseScene::PauseScene(void)
 	selectNow_(0),
 	isStickUpOld(false),
 	isStickDownOld(false),
-	introWindow_(false),
 	buttonReturnGame_(),
 	buttonConfig_(),
 	buttonReturnTitle_(),
 	imgConfigPad_(),
 	imgConfigKey_(),
+	buttonSetting_(),
 	fontHandle_()
 {
 }
@@ -57,18 +58,21 @@ PauseScene::~PauseScene(void)
 
 void PauseScene::Init(void)
 {
-	isStickUpOld = false;
-	isStickDownOld = false;
-
-	select_ = SELECT_TOP_MAX;
-	count_ = 0;
-
 	fontHandle_ = resMng_.Load(ResourceManager::SRC::FONT_LIGHT_NOVEL_POP).handleId_;
 	buttonReturnGame_ = resMng_.Load(ResourceManager::SRC::IMG_RE_GAME_BUTTON).handleId_;
 	buttonConfig_ = resMng_.Load(ResourceManager::SRC::IMG_KEYCON_BUTTON).handleId_;
 	buttonReturnTitle_ = resMng_.Load(ResourceManager::SRC::IMG_RE_TITLE_BUTTON).handleId_;
 	imgConfigPad_ = resMng_.Load(ResourceManager::SRC::IMG_KEY_CONFIG_PAD).handleId_;
 	imgConfigKey_ = resMng_.Load(ResourceManager::SRC::IMG_KEY_CONFIG_KEYBORD).handleId_;
+	buttonSetting_ = resMng_.Load(ResourceManager::SRC::IMG_SETTING_BUTTON).handleId_;
+
+	isStickUpOld = false;
+	isStickDownOld = false;
+	select_ = SELECT_TOP_MAX;
+	count_ = 0;
+
+	settingUI_ = std::make_unique<UISetting>();
+	settingUI_->Init();
 }
 
 void PauseScene::Update(void)
@@ -97,6 +101,12 @@ void PauseScene::Update(void)
 
 	VECTOR inputDir = ins.GetDirectionXZAKey(padState.AKeyLX, padState.AKeyLY);
 
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Update();
+		return;
+	}
+
 	// スティックが上/下に一定以上倒されているかの判定フラグ
 	// (inputDir.z > 0.5f が「上」、inputDir.z < -0.5f が「下」になります)
 	bool isStickUpNow = (inputDir.z > 0.5f);
@@ -116,29 +126,29 @@ void PauseScene::Update(void)
 			select_ = SELECT_TOP_MAX;
 			count_ = 0;
 		}
-	}
 
-	if (ins.IsTrgDown(KEY_INPUT_UP) ||
-		ins.IsTrgDown(KEY_INPUT_W) || (isStickUpNow && !isStickUpOld))
-	{
-		SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL_MOVE);
-
-		if (select_ > SELECT_TOP_MAX)
+		if (ins.IsTrgDown(KEY_INPUT_UP) ||
+			ins.IsTrgDown(KEY_INPUT_W) || (isStickUpNow && !isStickUpOld))
 		{
-			select_ -= SELECT_MOVE;
-			count_--;
-		}
-		else
-		{
-			select_ = SELECT_DOWN_MAX;
-			count_ = COUNT_MAX;
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_CARSOL_MOVE);
+
+			if (select_ > SELECT_TOP_MAX)
+			{
+				select_ -= SELECT_MOVE;
+				count_--;
+			}
+			else
+			{
+				select_ = SELECT_DOWN_MAX;
+				count_ = COUNT_MAX;
+			}
 		}
 	}
-
+	
 	isStickUpOld = isStickUpNow;
 	isStickDownOld = isStickDownNow;
 
-	if (IsScene && !introWindow_)
+	if (IsScene)
 	{
 		switch (count_) {
 		case 0:
@@ -146,23 +156,15 @@ void PauseScene::Update(void)
 			sceMng_.ChangeScene(SceneManager::SCENE_ID::GAME);
 			break;
 		case 1:
-			/*SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON);
-			sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);*/
-			introWindow_ = true;
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_BUTTON_PUSH);
+			if (settingUI_) settingUI_->Open();
 			break;
 		case 2:
 			SoundManager::GetInstance()->StopBGM();
-		SoundManager::GetInstance()->DeleteSceneSound(LoadScene::GAME);
-		sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);
+			SoundManager::GetInstance()->DeleteSceneSound(LoadScene::GAME);
+			sceMng_.ChangeScene(SceneManager::SCENE_ID::TITLE);
 			break;
 		}
-	}
-	else if ((ins.IsTrgDown(KEY_INPUT_SPACE) || ins.IsTrgDown(KEY_INPUT_ESCAPE) ||
-		ins.IsPadBtnTrgDown(InputManager::JOYPAD_NO::PAD1, InputManager::JOYPAD_BTN::DOWN))
-		&& introWindow_)
-	{
-		SoundManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
-		introWindow_ = false;
 	}
 }
 
@@ -181,12 +183,17 @@ void PauseScene::Draw(void)
 	SetDrawBright(BrightColor, BrightColor, BrightColor);
 
 	if (count_ == 1) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
-	DrawRotaGraph(centerX, SELECT_TOP_MAX + SELECT_MOVE, IMG_BUTTON_SIZE, 0.0f, buttonConfig_, true);
+	DrawRotaGraph(centerX, SELECT_TOP_MAX + SELECT_MOVE, IMG_BUTTON_SIZE, 0.0f, buttonSetting_, true);
 	SetDrawBright(BrightColor, BrightColor, BrightColor);
 
 	if (count_ == 2) { SetDrawBright(selectedBright, selectedBright, selectedBright); }
 	DrawRotaGraph(centerX, SELECT_DOWN_MAX, IMG_BUTTON_SIZE, 0.0f, buttonReturnTitle_, true);
 	SetDrawBright(BrightColor, BrightColor, BrightColor);
+
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Draw();
+	}
 }
 
 void PauseScene::Release(void)
@@ -223,6 +230,12 @@ void PauseScene::Release(void)
 	{
 		DeleteGraph(imgConfigKey_);
 		imgConfigKey_ = -1;
+	}
+
+	if (settingUI_ && settingUI_->IsActive())
+	{
+		settingUI_->Release();
+		settingUI_.reset();
 	}
 
 	DeleteGraph(button_);

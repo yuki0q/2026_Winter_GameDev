@@ -132,6 +132,12 @@ public:
 	int GetUltGage(void)const { return ultGage_; }
 	void AddUltGage(int ultGage);
 
+	void SetEventLocked(bool isLocked) { isEventLocked_ = isLocked; }
+	bool IsEventLocked(void) const { return isEventLocked_; }
+
+	void SetCapsuleOverlapping(bool isOverlap) { isCapsuleOverlapping_ = isOverlap; }
+	bool IsCapsuleOverlapping(void) const { return isCapsuleOverlapping_; }
+
 private:
 
 	static constexpr VECTOR PLAYER_DEFAULT_ROT_LOCAL = { 0.0f,180.0f * DX_PI_F / 180.0f,0.0f };
@@ -311,6 +317,9 @@ protected:
 	// コンボと猶予を完全にリセットする
 	void ResetCombo(void);
 
+	bool isCapsuleOverlapping_ = false;
+	bool CheckEnemyCapsuleOverlap(void) const;
+
 	// 斬撃の発生処理
 	void CreateSlash(void);
 
@@ -341,5 +350,7 @@ protected:
 	bool isParry_; 
 	// 警告フラグ
 	bool isWarning_;
+
+	bool isEventLocked_ = false;
 };
 

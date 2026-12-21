@@ -49,6 +49,8 @@ void AnimationController::AddInFbx(int type, float speed, int animIndex)
 
 void AnimationController::Play(int type, bool isLoop)
 {
+	if (modelId_ == -1) return;
+
 	auto it = animations_.find(type);
 	if (it == animations_.end())
 	{
@@ -93,11 +95,11 @@ void AnimationController::Play(int type, bool isLoop)
 
 	// アニメーションループ
 	isLoop_ = isLoop;
-
 }
 
 void AnimationController::Update(void)
 {
+	if (modelId_ == -1 || playType_ == -1 || playAnim_.attachNo == -1) return;
 
 	// 経過時間の取得
 	float deltaTime = SceneManager::GetInstance().GetDeltaTime();
@@ -108,16 +110,17 @@ void AnimationController::Update(void)
 	// アニメーションが終了したら
 	if (playAnim_.step > playAnim_.totalTime)
 	{
-		if (isLoop_)
-		{
-			// ループ再生
-			playAnim_.step = 0.0f;
-		}
-		else
-		{
-			// ループしない
-			playAnim_.step = playAnim_.totalTime;
-		}
+		playAnim_.step = isLoop_ ? 0.0f : playAnim_.totalTime;
+		//if (isLoop_)
+		//{
+		//	// ループ再生
+		//	playAnim_.step = 0.0f;
+		//}
+		//else
+		//{
+		//	// ループしない
+		//	playAnim_.step = playAnim_.totalTime;
+		//}
 	}
 
 	// アニメーション設定

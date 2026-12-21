@@ -19,7 +19,8 @@ public:
 
     // 敵の生成（スポーン）
     std::shared_ptr<EnemyBase> SpawnEnemy(EnemyBase::ENEMY_TYPE type,
-        std::shared_ptr<Player> player, const VECTOR& spawnPos, bool isActive);
+        std::shared_ptr<Player> player, const VECTOR& spawnPos, bool isActive,
+        const float* spawnRotYDeg = nullptr);
 
     // enemy_spawn.csv の内容に従って敵をまとめて生成
     void SpawnFromCsv(std::shared_ptr<Player> player);
@@ -54,6 +55,8 @@ public:
     // 範囲内に敵がいるか判定する
     bool HasActiveEnemyInRange(const VECTOR& center, float range) const;
 
+    bool IsAnyOgreRoaring(void) const;
+
 private:
 
     std::vector<std::shared_ptr<EnemyBase>> enemies_;
@@ -73,6 +76,8 @@ private:
         EnemyBase::ENEMY_TYPE type;
         EnemyBase::ENEMY_TYPE waitType;
         VECTOR spawnPos;
+        float spawnRotYDeg = 0.0f;
+        bool hasSpawnRotY = false;
         std::shared_ptr<EnemyBase> preloadedEnemy;
     };
     std::vector<PendingSpawn> pendingSpawns_;

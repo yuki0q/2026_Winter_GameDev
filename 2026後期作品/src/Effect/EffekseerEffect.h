@@ -88,10 +88,6 @@ private:
     int playAtackLight_;
     int playSlashLight_;
 
-    int playNowTrail_;
-
-    int playSkill_;
-
     int effCharge_[3] = { -1, -1, -1 }; // charge01 / charge02 / charge03
     int playCharge_ = -1;
 

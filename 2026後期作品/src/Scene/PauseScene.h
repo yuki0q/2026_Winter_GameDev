@@ -4,6 +4,9 @@
 #include <vector>
 #include <map>
 #include <functional>
+#include <memory>
+
+class UISetting;
 
 class PauseScene :public SceneBase
 {
@@ -22,13 +25,13 @@ public:
 
 private:
 
+	std::unique_ptr<UISetting> settingUI_;
+
 	// ‘I‘ð˜g‚ÌˆÚ“®
 	int select_;
 	int count_;
 	bool isStickUpOld;
 	bool isStickDownOld;
-
-	bool introWindow_;
 
 	// •`‰æ—p
 	int button_;
@@ -44,6 +47,7 @@ private:
 	int buttonConfig_;
 	int imgConfigPad_;
 	int imgConfigKey_;
+	int buttonSetting_;
 
 	int fontHandle_;
 };

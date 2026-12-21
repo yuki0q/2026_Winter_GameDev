@@ -3,7 +3,8 @@
 #include "../Application.h"
 #include "../Object/Common/Transform.h"
 #include "../Object/Common/AnimationController.h"
-class SkyDome;
+
+class UISetting;
 
 class TitleScene : public SceneBase
 {
@@ -54,6 +55,7 @@ private:
 	static constexpr VECTOR PLAYER_DEFAULT_SCALE = { 1.2f,1.2f,1.2f };
 
 	AnimationController* animController_;
+	std::unique_ptr<UISetting> settingUI_;
 
 	int imgTitle_;
 	int imgPushSpace_;
@@ -72,5 +74,4 @@ private:
 	// 操作説明ウィンドウのフラグ
 	bool introWindow_;
 	bool window_;
-
 };

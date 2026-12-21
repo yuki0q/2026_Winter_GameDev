@@ -42,6 +42,8 @@ public:
 	// プレイヤーを発見して交戦中か（逃走・撃破・未発見時は false）
 	bool IsBattleActive(void) const;
 
+	bool IsEvent(void) const { return currentState_ == STATE::ROAR; }
+
 protected:
 
 	float walkTimer_;

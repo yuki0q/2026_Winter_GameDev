@@ -255,6 +255,16 @@ void SoundManager::SetSeVolume(int volume)
 {
 	// 0 ～ 255 までに収める
 	seVolume_ = std::clamp(volume, 0, 255);
+
+	// 複製済みのループSEハンドルにも即時反映
+	const int calcVol = static_cast<int>(seVolume_ * (masterVolume_ / 255.0f));
+	for (int dupHandle : duplicatedHandles_)
+	{
+		if (dupHandle != -1 && CheckSoundMem(dupHandle) != -1)
+		{
+			ChangeVolumeSoundMem(calcVol, dupHandle);
+		}
+	}
 }
 
 void SoundManager::SetMasterVolume(int volume)
@@ -278,6 +288,21 @@ void SoundManager::SetMasterVolume(int volume)
 			ChangeVolumeSoundMem(volume, it->second);
 		}
 	}
+}
+
+void SoundManager::AddBgmVolume(int delta)
+{
+	SetBgmVolume(bgmVolume_ + delta);
+}
+
+void SoundManager::AddSeVolume(int delta)
+{
+	SetSeVolume(seVolume_ + delta);
+}
+
+void SoundManager::AddMasterVolume(int delta)
+{
+	SetMasterVolume(masterVolume_ + delta);
 }
 
 void SoundManager::PlayLoopSE(SoundID id)

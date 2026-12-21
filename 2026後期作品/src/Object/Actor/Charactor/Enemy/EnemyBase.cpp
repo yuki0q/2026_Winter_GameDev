@@ -372,6 +372,35 @@ void EnemyBase::SetPosition(VECTOR spawnPos)
     transform_.Update();
 }
 
+void EnemyBase::SetSpawnRotY(float deg)
+{
+    spawnRotYDeg_ = deg;
+    hasSpawnRotY_ = true;
+}
+
+void EnemyBase::ClearSpawnRotY(void)
+{
+    hasSpawnRotY_ = false;
+    spawnRotYDeg_ = 0.0f;
+}
+
+void EnemyBase::SetQuaRot(const Quaternion& quaRot)
+{
+    transform_.quaRot = quaRot;
+
+    VECTOR forward = transform_.quaRot.PosAxis(AsoUtility::DIR_F);
+    forward.y = 0.0f;
+    if (VSize(forward) > 0.001f)
+    {
+        moveDir_ = AsoUtility::VNormalize(forward);
+    }
+
+    baseQuaRot_ = transform_.quaRot;
+    currentSearchQuaRot_ = transform_.quaRot;
+
+    transform_.Update();
+}
+
 bool EnemyBase::HasLineOfSight(const VECTOR& targetPos) const
 {
     // 足元同士だと地面ポリゴンに接触するため、目線・胸元の高さにオフセットする
@@ -521,8 +550,15 @@ void EnemyBase::InitFacing(void)
 {
     // 向く方向は、プレイヤーのいる方向（水平方向のみ）
     VECTOR dir = AsoUtility::VECTOR_ZERO;
-    if (player_)
+    
+    if (hasSpawnRotY_)
     {
+        const float rad = AsoUtility::Deg2RadF(spawnRotYDeg_);
+        dir = VGet(sinf(rad), 0.0f, cosf(rad));
+    }
+    else if (player_)
+    {
+        // 向く方向は、プレイヤーのいる方向（水平方向のみ）
         dir = VSub(player_->GetTransform().pos, transform_.pos);
         dir.y = 0.0f;
     }

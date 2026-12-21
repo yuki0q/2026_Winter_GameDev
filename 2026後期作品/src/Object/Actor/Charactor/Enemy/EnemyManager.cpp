@@ -1,4 +1,6 @@
 #include <Windows.h>
+#include "../../../../Utility/AsoUtility.h"
+#include "../../../../Common/Quaternion.h"
 #include "EnemyManager.h"
 #include "EnemyAlter.h"
 #include "EnemyOgre.h" 
@@ -138,6 +140,21 @@ bool EnemyManager::HasActiveEnemyInRange(const VECTOR& center, float range) cons
     return false;
 }
 
+bool EnemyManager::IsAnyOgreRoaring(void) const
+{
+    for (const auto& enemy : enemies_)
+    {
+        if (!enemy || enemy->IsDead() || !enemy->IsActive()) continue;
+
+        const auto* ogre = dynamic_cast<const EnemyOgre*>(enemy.get());
+        if (ogre && ogre->IsEvent())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool EnemyManager::IsAllEnemyDead(void) const
 {
     // 出現条件待ちの敵がいる間は、全滅とは見なさない
@@ -183,6 +200,8 @@ void EnemyManager::SpawnFromCsv(std::shared_ptr<Player> player)
             continue;
         }
 
+        const float* rotPtr = spawn.hasSpawnRotY ? &spawn.spawnRotYDeg : nullptr;
+
         if (spawn.condition.empty() || spawn.condition == "START")
         {
             SpawnEnemy(type, player, spawn.pos, true);
@@ -194,8 +213,12 @@ void EnemyManager::SpawnFromCsv(std::shared_ptr<Player> player)
             EnemyBase::NameToType(spawn.condition.substr(AFTER_PREFIX.size()), waitType))
         {
             // ロード中にモデル複製・アニメ登録を済ませておき、出現時のフリーズを防ぐ
-            auto standbyEnemy = SpawnEnemy(type, player, spawn.pos, false);
-            pendingSpawns_.push_back({ type, waitType, spawn.pos, standbyEnemy });
+            auto standbyEnemy = SpawnEnemy(type, player, spawn.pos, false, rotPtr);
+            pendingSpawns_.push_back({
+                type, waitType, spawn.pos,
+                spawn.spawnRotYDeg, spawn.hasSpawnRotY,
+                standbyEnemy
+                });
             continue;
         }
 
@@ -204,8 +227,9 @@ void EnemyManager::SpawnFromCsv(std::shared_ptr<Player> player)
     }
 }
 
-std::shared_ptr<EnemyBase> EnemyManager::SpawnEnemy(EnemyBase::ENEMY_TYPE type, 
-    std::shared_ptr<Player> player, const VECTOR& spawnPos, bool isActive)
+std::shared_ptr<EnemyBase> EnemyManager::SpawnEnemy(EnemyBase::ENEMY_TYPE type,
+    std::shared_ptr<Player> player, const VECTOR& spawnPos, bool isActive,
+    const float* spawnRotYDeg)  
 {
     std::shared_ptr<EnemyBase> newEnemy = nullptr;
 
@@ -238,15 +262,20 @@ std::shared_ptr<EnemyBase> EnemyManager::SpawnEnemy(EnemyBase::ENEMY_TYPE type,
 
     if (newEnemy)
     {
-        newEnemy->SetPosition(spawnPos);
-        // 魔法の発射通知先（魔法を撃たない敵では使われない）
-        newEnemy->SetOnFireMagic(onFireMagic_);
-        // リソース・コライダ等の初期化実行
-        newEnemy->Init();
-        // アクティブ状態を設定
-        newEnemy->SetActive(isActive); 
+        if (spawnRotYDeg != nullptr)
+        {
+            newEnemy->SetSpawnRotY(*spawnRotYDeg);
+        }
+        else
+        {
+            newEnemy->ClearSpawnRotY();
+        }
 
-        // これまでに登録された衝突対象（ステージなど）を、この敵にも設定する
+        newEnemy->SetPosition(spawnPos);
+        newEnemy->SetOnFireMagic(onFireMagic_);
+        newEnemy->Init();
+        newEnemy->SetActive(isActive);
+
         for (const auto* hitCollider : hitColliders_)
         {
             newEnemy->AddHitCollider(hitCollider);
@@ -273,6 +302,14 @@ void EnemyManager::UpdatePendingSpawns(void)
         std::shared_ptr<EnemyBase> spawned = it->preloadedEnemy;
         if (spawned)
         {
+            if (it->hasSpawnRotY)
+            {
+                spawned->SetSpawnRotY(it->spawnRotYDeg);
+                const float rad = AsoUtility::Deg2RadF(it->spawnRotYDeg);
+                VECTOR dir = AsoUtility::VNormalize(VGet(sinf(rad), 0.0f, cosf(rad)));
+                spawned->SetQuaRot(Quaternion::LookRotation(dir));
+            }
+
             spawned->SetPosition(it->spawnPos);
             spawned->SetActive(true);
             spawned->Update();

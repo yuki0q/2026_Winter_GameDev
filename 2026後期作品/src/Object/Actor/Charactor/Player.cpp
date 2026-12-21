@@ -373,6 +373,13 @@ void Player::UpdateProcess(void)
 {
 	if (isDead_) return;
 
+	if (isEventLocked_)
+	{
+		movePow_ = AsoUtility::VECTOR_ZERO;
+		moveSpeed_ = 0.0f;
+		return;
+	}
+
 	// コンボ猶予時間の経過
 	UpdateComboTimer();
 
@@ -573,10 +580,14 @@ void Player::UpdateRootMotion(void)
 		offset.y = 0.0f;
 	}
 
-	// キャラクターの座標を、ルートボーンが動いた分だけ移動する
-	//    （モデルの向き・拡大を反映したワールドでの移動量にする）
-	transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
-	transform_.Update();
+	const bool blockRootMove = CheckEnemyCapsuleOverlap();
+	if (!blockRootMove)
+	{
+		// キャラクターの座標を、ルートボーンが動いた分だけ移動する
+		//    （モデルの向き・拡大を反映したワールドでの移動量にする）
+		transform_.pos = VAdd(transform_.pos, VTransformSR(delta, modelMat));
+		transform_.Update();
+	}
 
 	// 見た目のモデルは、ルートボーンが動いた分だけ元へ戻す
 	//    （そのままだと、アニメーションの移動と座標の移動が二重にかかってしまう）
@@ -839,6 +850,43 @@ void Player::ResetCombo(void)
 	lastAttackStep_ = 0;
 }
 
+bool Player::CheckEnemyCapsuleOverlap(void) const
+{
+	if (isCapsuleOverlapping_)
+	{
+		return true;
+	}
+
+	const int capsuleType = static_cast<int>(COLLIDER_TYPE::CAPSULE);
+	auto it = ownColliders_.find(capsuleType);
+	if (it == ownColliders_.end() || it->second == nullptr)
+	{
+		return false;
+	}
+
+	const auto* selfCapsule = dynamic_cast<const ColliderCapsule*>(it->second);
+	if (selfCapsule == nullptr)
+	{
+		return false;
+	}
+
+	for (const auto* hitCol : hitColliders_)
+	{
+		if (hitCol == nullptr || hitCol->GetTag() != ColliderBase::TAG::ENEMY)
+		{
+			continue;
+		}
+
+		const auto* enemyCapsule = dynamic_cast<const ColliderCapsule*>(hitCol);
+		if (enemyCapsule != nullptr && selfCapsule->IsHit(enemyCapsule))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void Player::ChangeState(STATE state)
 {
 	// 必殺技前のカメラ演出を終える（PREV_ULT_ATTACK から別のステートへ移る時。通常は ULT_ATTACK への移行）
@@ -928,6 +976,7 @@ void Player::ChangeState(STATE state)
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, false);
 		// 溜め中モーション（csvに専用アニメがあればそちらに変更）
 		PlayAnim(ANIM_TYPE::PREV_CHARGE, false);
+		//SoundManager::GetInstance()->PlaySE(SoundID::SE_CHARGE);
 		break;
 
 	case STATE::CHARGE_ATTACK:
@@ -936,15 +985,8 @@ void Player::ChangeState(STATE state)
 		weaponManager_->SetAttackEnable(WEAPON_SLOT::RIGHT_HAND, true);
 		
 		PlayAnim(ANIM_TYPE::CHARGE_ATTACK, false);
+		SoundManager::GetInstance()->PlaySE(SoundID::SE_CHARGE_SLASH);
 		
-		/*if (auto* sound = SoundManager::GetInstance())
-		{
-			SoundID seId;
-			if (TryGetParryAttackSoundId(mainWeaponType_, seId))
-			{
-				sound->PlaySE(seId);
-			}
-		}*/
 		break;
 	case STATE::PARRY:
 		PlayAnim(ANIM_TYPE::PARRY, false);
@@ -1581,6 +1623,7 @@ void Player::UpdateCharge(void)
 			const VECTOR scl = VGet(18.0f, 18.0f, 18.0f); // エフェクトの基準スケールに合わせて調整
 			const VECTOR rot = VGet(0.0f, transform_.rot.y, 0.0f);
 			eff->ChargeEffectStart(chargeLevel_, transform_.pos, scl, rot);
+			SoundManager::GetInstance()->PlaySE(SoundID::SE_CHARGE);
 		}
 	}
 
@@ -1787,7 +1830,17 @@ void Player::UpdateProcessPost(void)
 	// 歩行・走行SEの更新（生存中のみ）
 	const bool isWalk = (currentState_ == STATE::WALK);
 	const bool isRun = (currentState_ == STATE::RUN);
-	UpdateMoveSE(isWalk, isRun, 1.0f);
+
+	if (isEventLocked_)
+	{
+		UpdateMoveSE(false, false, 0.0f);
+	}
+	else
+	{
+		const bool isWalk = (currentState_ == STATE::WALK);
+		const bool isRun = (currentState_ == STATE::RUN);
+		UpdateMoveSE(isWalk, isRun, 1.0f);
+	}
 }
 
 void Player::DrawDegug(void)
@@ -1804,6 +1857,8 @@ void Player::InitTransform(void)
 {
 	transform_.scl = { param_.scale, param_.scale, param_.scale };
 	transform_.quaRot = Quaternion::Identity();
+	VECTOR dir = AsoUtility::VNormalize(VGet(sinf(90), 0.0f, cosf(90)));
+	transform_.quaRot = Quaternion::LookRotation(dir);
 	transform_.quaRotLocal = Quaternion::Identity();
 	transform_.quaRotLocal = Quaternion::Euler(PLAYER_DEFAULT_ROT_LOCAL);
 	transform_.pos = param_.startPos;

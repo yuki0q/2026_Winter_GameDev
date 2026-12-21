@@ -168,6 +168,10 @@ Camera::EventShot Camera::GetShot(EVENT_SHOT shot)
 
 	switch (shot)
 	{
+	case EVENT_SHOT::START:
+		name = "START";
+		def = { 360.0f * DEG, 12.0f * DEG, 460.0f, 2.2f, 0.25f, 0.25f };
+		break;
 	case EVENT_SHOT::PARRY:
 		name = "PARRY";
 		def = { 110.0f * DEG, 4.0f * DEG, 260.0f, 0.6f, 0.28f, 0.12f };

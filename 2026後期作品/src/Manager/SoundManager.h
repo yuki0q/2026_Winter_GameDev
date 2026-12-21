@@ -44,9 +44,14 @@ public:
 	void SetSeVolume(int volume);		// 0～255
 	void SetMasterVolume(int volume);	// 0～255
 
-	int GetBgmVolume(int volume) const { return bgmVolume_; }
-	int GetSeVolume(int volume) const { return seVolume_; }
-	int GetMasterVolume(int volume) const { return masterVolume_; }
+	// 相対変更（メニュー操作用）
+	void AddBgmVolume(int delta);
+	void AddSeVolume(int delta);
+	void AddMasterVolume(int delta);
+
+	int GetBgmVolume(void) const { return bgmVolume_; }
+	int GetSeVolume(void) const { return seVolume_; }
+	int GetMasterVolume(void) const { return masterVolume_; }
 
 	void PlayLoopSE(SoundID id);	// ループSEを再生（再生中なら維持）
 	void StopLoopSE(SoundID id);	// 指定したループSEを停止

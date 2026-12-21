@@ -42,6 +42,10 @@ struct EnemySpawnData
 	std::string type;	// 「ALTER」など
 	VECTOR pos = { 0.0f, 0.0f, 0.0f };
 
+	// スポーン時のY軸回転（度数法）。hasSpawnRotY が false なら従来の自動向きを使用
+	float spawnRotYDeg = 0.0f;
+	bool hasSpawnRotY = false;
+
 	// 出現条件（省略または START: ゲーム開始時 / AFTER_ALTER: ALTER をすべて倒した後 など）
 	std::string condition;
 };

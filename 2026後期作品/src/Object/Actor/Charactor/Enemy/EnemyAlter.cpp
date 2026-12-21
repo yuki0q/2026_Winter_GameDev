@@ -146,7 +146,7 @@ void EnemyAlter::ChangeState(STATE state)
         attackStartFrameIndex_ = param_.attackStartFrame;
         attackEndFrameIndex_ = param_.attackEndFrame;
 
-        attackPattern_ = GetRand(2);
+        attackPattern_ = GetRand(1);
 
         // 取得した座標にエフェクトを発生させる
         EffekseerEffect::GetInstance()->AttackLightEffect(
@@ -160,10 +160,10 @@ void EnemyAlter::ChangeState(STATE state)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_02, false);
         }
-        else if (attackPattern_ == 2)
+       /* else if (attackPattern_ == 2)
         {
             PlayAnim(ANIM_TYPE::PREV_ATTACK_03, false);
-        }
+        }*/
 		break;
 	case STATE::ATTACK:
         if (attackPattern_ == 0)
@@ -176,11 +176,11 @@ void EnemyAlter::ChangeState(STATE state)
             attackMotion_ = "ATTACK_2";
             PlayAnim(ANIM_TYPE::ATTACK_2, false);
         }
-        else if (attackPattern_ == 2)
+        /*else if (attackPattern_ == 2)
         {
             attackMotion_ = "ATTACK_3";
             PlayAnim(ANIM_TYPE::ATTACK_3, false);
-        }
+        }*/
 		break;
 	case STATE::DIE:
         PlayAnim(ANIM_TYPE::DIE, false);

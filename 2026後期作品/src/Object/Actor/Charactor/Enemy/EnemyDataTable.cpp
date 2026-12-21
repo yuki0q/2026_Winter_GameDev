@@ -235,6 +235,12 @@ void EnemyDataTable::LoadSpawn(void)
 			s.condition = r[4];
 		}
 
+		if (r.size() >= 6 && !r[5].empty())
+		{
+			s.spawnRotYDeg = CsvLoader::ToFloat(r[5], 0.0f);
+			s.hasSpawnRotY = true;
+		}
+
 		spawns_.push_back(s);
 	}
 
