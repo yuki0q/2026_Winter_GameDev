@@ -1,7 +1,74 @@
 #include <DxLib.h>
+#include <unordered_map>
 #include "InputManager.h"
 
 InputManager* InputManager::instance_ = nullptr;
+
+namespace
+{
+	const std::unordered_map<int, const char*>& GetKeyNameMap(void)
+	{
+		static const std::unordered_map<int, const char*> kKeyNames = {
+			{ -1,                  "-" },
+			{ KEY_INPUT_SPACE,     "SPACE" },
+			{ KEY_INPUT_ESCAPE,    "ESC" },
+			{ KEY_INPUT_RETURN,    "ENTER" },
+			{ KEY_INPUT_N,         "N" },
+			{ KEY_INPUT_Z,         "Z" },
+			{ KEY_INPUT_W,         "W" },
+			{ KEY_INPUT_A,         "A" },
+			{ KEY_INPUT_S,         "S" },
+			{ KEY_INPUT_D,         "D" },
+			{ KEY_INPUT_Q,         "Q" },
+			{ KEY_INPUT_E,         "E" },
+			{ KEY_INPUT_F,         "F" },
+			{ KEY_INPUT_B,         "B" },
+			{ KEY_INPUT_UP,        "UP" },
+			{ KEY_INPUT_DOWN,      "DOWN" },
+			{ KEY_INPUT_RIGHT,     "RIGHT" },
+			{ KEY_INPUT_LEFT,      "LEFT" },
+			{ KEY_INPUT_LSHIFT,    "L-SHIFT" },
+			{ KEY_INPUT_RSHIFT,    "R-SHIFT" },
+			{ KEY_INPUT_NUMPAD1,   "NUM1" },
+			{ KEY_INPUT_1,         "1" },
+			{ KEY_INPUT_BACKSLASH, "\\" },
+			{ KEY_INPUT_R,         "R" },
+			{ KEY_INPUT_LALT,      "L-ALT" },
+			{ KEY_INPUT_X,         "X" },
+			{ KEY_INPUT_C,         "C" },
+		};
+		return kKeyNames;
+	}
+
+	const std::unordered_map<int, const char*>& GetMouseNameMap(void)
+	{
+		static const std::unordered_map<int, const char*> kMouseNames = {
+			{ -1,                 "-" },
+			{ MOUSE_INPUT_LEFT,   "L-CLICK" },
+			{ MOUSE_INPUT_RIGHT,  "R-CLICK" },
+			{ MOUSE_INPUT_MIDDLE, "M-CLICK" },
+		};
+		return kMouseNames;
+	}
+
+	const std::unordered_map<InputManager::JOYPAD_BTN, const char*>& GetPadBtnNameMap(void)
+	{
+		static const std::unordered_map<InputManager::JOYPAD_BTN, const char*> kPadNames = {
+			{ InputManager::JOYPAD_BTN::LEFT,      "PAD_X/ " },
+			{ InputManager::JOYPAD_BTN::RIGHT,     "PAD_B/›" },
+			{ InputManager::JOYPAD_BTN::TOP,       "PAD_Y/¢" },
+			{ InputManager::JOYPAD_BTN::DOWN,      "PAD_A/~" },
+			{ InputManager::JOYPAD_BTN::RB,        "RB" },
+			{ InputManager::JOYPAD_BTN::LB,        "LB" },
+			{ InputManager::JOYPAD_BTN::BACK,      "BACK" },
+			{ InputManager::JOYPAD_BTN::START,     "START" },
+			{ InputManager::JOYPAD_BTN::R_TRIGGER, "RT" },
+			{ InputManager::JOYPAD_BTN::L_TRIGGER, "LT" },
+			{ InputManager::JOYPAD_BTN::MAX,       "-" },
+		};
+		return kPadNames;
+	}
+}
 
 void InputManager::CreateInstance(void)
 {
@@ -112,6 +179,55 @@ const InputManager::Binding& InputManager::GetBinding(ACTION action) const
 	}
 	static Binding empty{ -1, -1, JOYPAD_BTN::MAX };
 	return empty;
+}
+
+void InputManager::ResetBindingsToDefault(void)
+{
+	SetBinding(ACTION::ATTACK, -1, MOUSE_INPUT_LEFT, JOYPAD_BTN::TOP);
+	SetBinding(ACTION::PARRY, KEY_INPUT_SPACE, -1, JOYPAD_BTN::RIGHT);
+	SetBinding(ACTION::AVOID_DASH, KEY_INPUT_LSHIFT, -1, JOYPAD_BTN::RB);
+	SetBinding(ACTION::PICK_UP, KEY_INPUT_F, -1, JOYPAD_BTN::LEFT);
+	SetBinding(ACTION::OPEN_BAG, KEY_INPUT_B, -1, JOYPAD_BTN::LB, JOYPAD_BTN::LEFT);
+	SetBinding(ACTION::SKILL, KEY_INPUT_E, -1, JOYPAD_BTN::LB, JOYPAD_BTN::TOP);
+	SetBinding(ACTION::ULTIMET, KEY_INPUT_Q, -1, JOYPAD_BTN::LB, JOYPAD_BTN::RB);
+	SetBinding(ACTION::PAUSE, KEY_INPUT_ESCAPE, -1, JOYPAD_BTN::START);
+}
+
+const char* InputManager::ActionToName(ACTION action)
+{
+	switch (action)
+	{
+	case ACTION::ATTACK:     return "ATTACK";
+	case ACTION::PARRY:      return "PARRY";
+	case ACTION::AVOID_DASH: return "AVOID / DASH";
+	case ACTION::PICK_UP:    return "PICK UP";
+	case ACTION::OPEN_BAG:   return "OPEN BAG";
+	case ACTION::SKILL:      return "SKILL";
+	case ACTION::ULTIMET:    return "ULTIMATE";
+	case ACTION::PAUSE:      return "PAUSE";
+	default:                 return "UNKNOWN";
+	}
+}
+
+const char* InputManager::KeyToName(int key)
+{
+	const auto& table = GetKeyNameMap();
+	const auto it = table.find(key);
+	return (it != table.end()) ? it->second : "KEY";
+}
+
+const char* InputManager::MouseToName(int mouseBtn)
+{
+	const auto& table = GetMouseNameMap();
+	const auto it = table.find(mouseBtn);
+	return (it != table.end()) ? it->second : "-";
+}
+
+const char* InputManager::PadBtnToName(JOYPAD_BTN btn)
+{
+	const auto& table = GetPadBtnNameMap();
+	const auto it = table.find(btn);
+	return (it != table.end()) ? it->second : "-";
 }
 
 bool InputManager::IsActionNew(ACTION action) const

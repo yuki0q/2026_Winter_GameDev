@@ -11,12 +11,6 @@ class TitleScene : public SceneBase
 
 public:
 
-	enum class ANIM_TYPE
-	{
-		RUN,
-		MAX,
-	};
-
 	// コンストラクタ
 	TitleScene(void);
 
@@ -54,7 +48,6 @@ private:
 
 	static constexpr VECTOR PLAYER_DEFAULT_SCALE = { 1.2f,1.2f,1.2f };
 
-	AnimationController* animController_;
 	std::unique_ptr<UISetting> settingUI_;
 
 	int imgTitle_;

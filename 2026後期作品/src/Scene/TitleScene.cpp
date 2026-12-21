@@ -40,7 +40,6 @@ TitleScene::TitleScene(void)
 	:
 	imgTitle_(-1),
 	imgPushSpace_(-1),
-	animController_(nullptr),
 	select_(0),
 	count_(0),
 	introWindow_(false),

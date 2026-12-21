@@ -167,6 +167,12 @@ public:
 		JOYPAD_BTN padBtn2 = JOYPAD_BTN::MAX);
 	const Binding& GetBinding(ACTION action) const;
 
+	void ResetBindingsToDefault(void);
+	static const char* ActionToName(ACTION action);
+	static const char* KeyToName(int key);
+	static const char* MouseToName(int mouseBtn);
+	static const char* PadBtnToName(JOYPAD_BTN btn);
+
 private:
 
 	// ÉLÅ[èÓïÒ
